@@ -1,0 +1,55 @@
+name: Build RBXHelper.exe
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PyInstaller
+        run: python -m pip install --upgrade pyinstaller
+
+      - name: Build one-file windowed exe
+        run: python -m PyInstaller --onefile --windowed --name RBXHelper --distpath exe --workpath build --specpath build rbx_helper\gui.py
+
+      - name: Show result
+        run: |
+          dir exe
+          (Get-Item exe\RBXHelper.exe).Length / 1MB
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RBXHelper-exe
+          path: exe/RBXHelper.exe
+          if-no-files-found: error
+
+      - name: Publish release asset on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: exe/RBXHelper.exe
+
+      - name: Commit the exe back to the repository
+        run: |
+          git config user.name "RBXHelper CI"
+          git config user.email "ci@users.noreply.github.com"
+          New-Item -ItemType Directory -Force -Path bin | Out-Null
+          Copy-Item exe\RBXHelper.exe bin\RBXHelper.exe
+          git add bin/RBXHelper.exe
+          git diff --cached --quiet; if ($LASTEXITCODE -eq 0) { Write-Host "exe unchanged"; exit 0 }
+          git commit -m "Build RBXHelper.exe [skip ci]"
+          git push
