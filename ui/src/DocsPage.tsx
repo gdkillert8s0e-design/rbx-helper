@@ -1,5 +1,6 @@
 import { GlassBadge } from './components/liquid-glass/glass-badge'
 import { GlassCard } from './components/liquid-glass/glass-card'
+import { Link } from './router'
 
 const SECTIONS: { title: string; items: { term: string; text: string }[] }[] = [
   {
@@ -71,14 +72,14 @@ export default function DocsPage() {
       <main className="relative mx-auto flex max-w-[900px] flex-col gap-5 px-4 py-6 sm:px-6 sm:py-10">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <a href="/start" className="text-[20px] text-slate-200 hover:text-white">
+            <Link to="/start" className="text-[20px] text-slate-200 hover:text-white">
               ← RBX Helper
-            </a>
+            </Link>
             <GlassBadge>документация</GlassBadge>
           </div>
-          <a href="/start" className="text-[13px] text-slate-300 hover:text-white">
+          <Link to="/start" className="text-[13px] text-slate-300 hover:text-white">
             Открыть программу
-          </a>
+          </Link>
         </header>
 
         <h1 className="text-[28px] font-medium tracking-tight text-white">Как работает RBX Helper</h1>

@@ -4,6 +4,15 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  build: {
+    rollupOptions: {
+      input: {
+        main: 'index.html',
+        docs: 'docs/index.html',
+        start: 'start/index.html',
+      },
+    },
+  },
   server: { host: true, allowedHosts: true },
   preview: { host: true, allowedHosts: true },
 })

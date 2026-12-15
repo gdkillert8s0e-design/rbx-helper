@@ -5,6 +5,7 @@ import { GlassButton } from './components/liquid-glass/glass-button'
 import { GlassCard } from './components/liquid-glass/glass-card'
 import { GlassTabs } from './components/liquid-glass/glass-tabs'
 import { Switch } from './components/liquid-glass/controls/Switch'
+import { Link } from './router'
 import {
   DEMO_LOG,
   DNS_SERVERS,
@@ -281,9 +282,9 @@ export default function App() {
             <GlassBadge>v1.0.0</GlassBadge>
           </div>
           <div className="flex items-center gap-4">
-            <a href="/docs" className="text-[13px] text-slate-300 hover:text-white">
+            <Link to="/docs" className="text-[13px] text-slate-300 hover:text-white">
               Документация
-            </a>
+            </Link>
             <p className="text-[13px] text-slate-300">Windows 10 · 8 ГБ · Intel HD 4400</p>
           </div>
         </header>
