@@ -1,21 +1,21 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
 
 import App from './App'
 import DocsPage from './DocsPage'
 import StartPage from './StartPage'
-import { useRoute } from './router'
 import './styles.css'
-
-function Screen() {
-  const route = useRoute()
-  if (route === 'docs') return <DocsPage />
-  if (route === 'start') return <StartPage />
-  return <App />
-}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Screen />
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<App />} />
+        <Route path="/start" element={<StartPage />} />
+        <Route path="/docs" element={<DocsPage />} />
+        <Route path="*" element={<App />} />
+      </Routes>
+    </BrowserRouter>
   </StrictMode>,
 )

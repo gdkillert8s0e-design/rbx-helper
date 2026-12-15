@@ -5,7 +5,7 @@ import { GlassButton } from './components/liquid-glass/glass-button'
 import { GlassCard } from './components/liquid-glass/glass-card'
 import { GlassTabs } from './components/liquid-glass/glass-tabs'
 import { Switch } from './components/liquid-glass/controls/Switch'
-import { Link } from './router'
+import { Link } from 'react-router-dom'
 import {
   DEMO_LOG,
   DNS_SERVERS,

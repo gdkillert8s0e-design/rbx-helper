@@ -1,7 +1,7 @@
 import { GlassBadge } from './components/liquid-glass/glass-badge'
 import { GlassButton } from './components/liquid-glass/glass-button'
 import { GlassCard } from './components/liquid-glass/glass-card'
-import { Link } from './router'
+import { Link } from 'react-router-dom'
 
 const STEPS: { title: string; text: string }[] = [
   {

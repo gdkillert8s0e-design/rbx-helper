@@ -1,6 +1,6 @@
 import { GlassBadge } from './components/liquid-glass/glass-badge'
 import { GlassCard } from './components/liquid-glass/glass-card'
-import { Link } from './router'
+import { Link } from 'react-router-dom'
 
 const SECTIONS: { title: string; items: { term: string; text: string }[] }[] = [
   {
