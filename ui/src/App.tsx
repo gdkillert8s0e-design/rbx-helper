@@ -39,7 +39,7 @@ const LOG_COLOR: Record<LogEntry['level'], string> = {
 }
 
 function pingTone(ms: number | null) {
-  if (ms === null) return 'text-slate-400'
+  if (ms === null) return 'text-slate-300'
   if (ms < 30) return 'text-emerald-300'
   if (ms < 70) return 'text-amber-300'
   return 'text-rose-300'
@@ -48,8 +48,8 @@ function pingTone(ms: number | null) {
 function SectionTitle({ children, note }: { children: string; note?: string }) {
   return (
     <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h2 className="text-[15px] font-medium tracking-tight text-white/90">{children}</h2>
-      {note ? <span className="text-[12px] text-white/75">{note}</span> : null}
+      <h2 className="text-[15px] font-medium tracking-tight text-white">{children}</h2>
+      {note ? <span className="text-[13px] text-slate-300">{note}</span> : null}
     </div>
   )
 }
@@ -57,8 +57,8 @@ function SectionTitle({ children, note }: { children: string; note?: string }) {
 function SpecRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-1.5">
-      <span className="text-[13px] text-white/75">{label}</span>
-      <span className="text-[13px] text-white/90">{value}</span>
+      <span className="text-[13px] text-slate-300">{label}</span>
+      <span className="text-[13px] text-slate-100">{value}</span>
     </div>
   )
 }
@@ -81,7 +81,7 @@ function LaunchPanel({
   const current = PROFILES.find((item) => item.value === profile)!
   return (
     <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-      <GlassCard className="p-5" tint={0.82} optics={{ tintColor: '#0b1120' }}>
+      <GlassCard className="p-5" tint={0.82}>
         <SectionTitle note="FastFlags">Профиль производительности</SectionTitle>
         <div className="flex flex-col gap-2">
           {PROFILES.map((item) => (
@@ -91,34 +91,34 @@ function LaunchPanel({
               onClick={() => setProfile(item.value)}
               className={`rounded-2xl border px-4 py-3 text-left transition ${
                 item.value === profile
-                  ? 'border-white/35 bg-white/15 text-white'
-                  : 'border-white/10 bg-white/5 text-white/70 hover:border-white/20 hover:bg-white/10'
+                  ? 'border-white/40 bg-white/20 text-white'
+                  : 'border-white/15 bg-white/5 text-slate-200 hover:border-white/25 hover:bg-white/10'
               }`}
             >
               <span className="block text-[14px] font-medium">{item.label}</span>
-              <span className="mt-0.5 block text-[12px] text-white/75">{item.hint}</span>
+              <span className="mt-0.5 block text-[13px] text-slate-300">{item.hint}</span>
             </button>
           ))}
         </div>
-        <p className="mt-3 text-[12px] text-white/70">
+        <p className="mt-3 text-[13px] text-slate-300">
           Выбрано: {current.label}. Флаги пишутся в ClientSettings\ClientAppSettings.json.
         </p>
       </GlassCard>
 
       <div className="flex flex-col gap-4">
-        <GlassCard className="p-5" tint={0.82} optics={{ tintColor: '#0b1120' }}>
+        <GlassCard className="p-5" tint={0.82}>
           <SectionTitle note="Intel HD 4400">Ваш компьютер</SectionTitle>
           <div className="divide-y divide-white/10">
             {PC_SPECS.map((spec) => (
               <SpecRow key={spec.label} label={spec.label} value={spec.value} />
             ))}
           </div>
-          <p className="mt-3 text-[12px] text-amber-100/90">
+          <p className="mt-3 text-[13px] text-amber-200">
             ПК слабый: рекомендуется профиль «Старый ПК».
           </p>
         </GlassCard>
 
-        <GlassCard className="p-5" tint={0.82} optics={{ tintColor: '#0b1120' }}>
+        <GlassCard className="p-5" tint={0.82}>
           <SectionTitle>Опции запуска</SectionTitle>
           <div className="flex flex-col gap-3">
             <Switch
@@ -166,10 +166,8 @@ function DnsPanel({
   const list = russiaOnly ? RUSSIA_PRESET : DNS_SERVERS
   return (
     <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
-      <GlassCard className="p-5" tint={0.82} optics={{ tintColor: '#0b1120' }}>
-        <SectionTitle note={`${list.length} из ${DNS_SERVERS.length}`}>
-          DNS-серверы
-        </SectionTitle>
+      <GlassCard className="p-5" tint={0.82}>
+        <SectionTitle note={`${list.length} из ${DNS_SERVERS.length}`}>DNS-серверы</SectionTitle>
         <div className="mb-3">
           <Switch
             size="sm"
@@ -186,17 +184,17 @@ function DnsPanel({
               onClick={() => setServer(item)}
               className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${
                 item.id === server.id
-                  ? 'bg-white/15 text-white'
-                  : 'text-white/70 hover:bg-white/8'
+                  ? 'bg-white/20 text-white'
+                  : 'text-slate-200 hover:bg-white/10'
               }`}
             >
               <span className="min-w-0">
                 <span className="block truncate text-[13px]">{item.name}</span>
-                <span className="block truncate text-[11px] text-white/65">
+                <span className="block truncate text-[13px] text-slate-300">
                   {item.ipv4.join(' · ')}
                 </span>
               </span>
-              <span className={`shrink-0 text-[12px] tabular-nums ${pingTone(item.pingMs)}`}>
+              <span className={`shrink-0 text-[13px] tabular-nums ${pingTone(item.pingMs)}`}>
                 {item.pingMs ?? '—'} мс
               </span>
             </button>
@@ -205,7 +203,7 @@ function DnsPanel({
       </GlassCard>
 
       <div className="flex flex-col gap-4">
-        <GlassCard className="p-5" tint={0.82} optics={{ tintColor: '#0b1120' }}>
+        <GlassCard className="p-5" tint={0.82}>
           <SectionTitle note={server.category}>Выбранный сервер</SectionTitle>
           <div className="flex items-center justify-between gap-3">
             <h3 className="text-[18px] font-medium text-white">{server.name}</h3>
@@ -218,13 +216,13 @@ function DnsPanel({
             {server.ipv6 ? <SpecRow label="IPv6" value={server.ipv6.join(', ')} /> : null}
             <SpecRow label="DoH" value={server.doh ? 'поддерживается' : 'нет'} />
           </div>
-          <p className="mt-3 text-[12px] text-white/70">
+          <p className="mt-3 text-[13px] text-slate-300">
             Программа проверит сервер пингом и применит его через PowerShell с правами
             администратора. Для РФ чаще всего работает Comss.one и Yandex.
           </p>
         </GlassCard>
 
-        <GlassCard className="p-5" tint={0.82} optics={{ tintColor: '#0b1120' }}>
+        <GlassCard className="p-5" tint={0.82}>
           <SectionTitle>Дополнительно</SectionTitle>
           <Switch
             checked={hosts}
@@ -246,17 +244,17 @@ function DnsPanel({
 
 function LogPanel() {
   return (
-    <GlassCard className="p-5">
+    <GlassCard className="p-5" tint={0.82}>
       <SectionTitle note="%APPDATA%\RBXHelper\logs">Лог запуска</SectionTitle>
-      <div className="max-h-[360px] overflow-y-auto rounded-xl bg-[#080d19] p-4 font-mono text-[12px] leading-6">
+      <div className="max-h-[360px] overflow-y-auto rounded-xl bg-[#080d19] p-4 font-mono text-[13px] leading-6">
         {DEMO_LOG.map((line, index) => (
           <div key={index} className={LOG_COLOR[line.level]}>
-            <span className="mr-2 text-white/60">{LOG_MARK[line.level]}</span>
+            <span className="mr-2 text-slate-400">{LOG_MARK[line.level]}</span>
             {line.text}
           </div>
         ))}
       </div>
-      <p className="mt-3 text-[12px] text-white/70">
+      <p className="mt-3 text-[13px] text-slate-300">
         Если Roblox не запустился, здесь будет причина и путь к файлу с подробностями.
       </p>
     </GlassCard>
@@ -274,12 +272,7 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen overflow-hidden">
-      <div className="pointer-events-none absolute inset-0">
-        <div className="absolute -left-24 top-10 h-80 w-80 rounded-full bg-indigo-600/45" />
-        <div className="absolute right-[-60px] top-40 h-96 w-96 rounded-full bg-cyan-500/30" />
-        <div className="absolute bottom-[-120px] left-1/3 h-96 w-96 rounded-full bg-emerald-500/25" />
-        <div className="absolute bottom-10 right-1/4 h-52 w-52 rounded-full bg-fuchsia-600/30" />
-      </div>
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-indigo-900/40 via-[#070b17] to-emerald-950/40" />
 
       <main className="relative mx-auto flex max-w-[1020px] flex-col gap-5 px-4 py-6 sm:px-6 sm:py-10">
         <header className="flex flex-wrap items-center justify-between gap-3">
@@ -287,7 +280,12 @@ export default function App() {
             <h1 className="text-[26px] font-medium tracking-tight text-white">RBX Helper</h1>
             <GlassBadge>v1.0.0</GlassBadge>
           </div>
-          <p className="text-[12px] text-white/75">Windows 10 · 8 ГБ · Intel HD 4400</p>
+          <div className="flex items-center gap-4">
+            <a href="/docs" className="text-[13px] text-slate-300 hover:text-white">
+              Документация
+            </a>
+            <p className="text-[13px] text-slate-300">Windows 10 · 8 ГБ · Intel HD 4400</p>
+          </div>
         </header>
 
         <GlassTabs
@@ -322,7 +320,7 @@ export default function App() {
 
         {tab === 'log' ? <LogPanel /> : null}
 
-        <footer className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/60">
+        <footer className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-slate-400">
           <span>Интерфейс на Liquid Glass · данные пока демонстрационные</span>
           <span>Следующий шаг: подключение к Python-бэкенду RBX Helper</span>
         </footer>

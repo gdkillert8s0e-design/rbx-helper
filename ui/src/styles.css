@@ -1,5 +1,8 @@
 @import 'tailwindcss';
 
+/* `dark:` follows <html data-theme="dark">, как в самом ките liquid-glass. */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+
 @theme {
   --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
