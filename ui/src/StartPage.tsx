@@ -31,7 +31,7 @@ export default function StartPage() {
         <h1 className="mt-4 text-3xl font-semibold tracking-tight">
           Как начать пользоваться RBX Helper
         </h1>
-        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-slate-200">
+        <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-white">
           Четыре шага от скачивания до запуска Roblox. Подробности про DNS, FastFlags
           и сторож процессов — на странице документации.
         </p>
@@ -56,12 +56,12 @@ export default function StartPage() {
           {STEPS.map((step) => (
             <GlassCard key={step.title} className="p-5" tint={0.85}>
               <h2 className="text-base font-semibold text-white">{step.title}</h2>
-              <p className="mt-2 text-[14px] leading-relaxed text-slate-200">{step.text}</p>
+              <p className="mt-2 text-[14px] leading-relaxed text-white">{step.text}</p>
             </GlassCard>
           ))}
         </div>
 
-        <p className="mt-10 text-[13px] text-slate-300">
+        <p className="mt-10 text-[13px] text-white">
           <Link to="/docs" className="hover:text-white">
             ← Как работает RBX Helper
           </Link>
