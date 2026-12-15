@@ -72,18 +72,18 @@ export default function DocsPage() {
       <main className="relative mx-auto flex max-w-[900px] flex-col gap-5 px-4 py-6 sm:px-6 sm:py-10">
         <header className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Link to="/start" className="text-[20px] text-slate-200 hover:text-white">
+            <Link to="/start" className="text-[20px] text-white">
               ← RBX Helper
             </Link>
             <GlassBadge>документация</GlassBadge>
           </div>
-          <Link to="/start" className="text-[13px] text-slate-300 hover:text-white">
+          <Link to="/start" className="text-[13px] text-white">
             Открыть программу
           </Link>
         </header>
 
         <h1 className="text-[28px] font-medium tracking-tight text-white">Как работает RBX Helper</h1>
-        <p className="max-w-[70ch] text-[14px] text-slate-300">
+        <p className="max-w-[70ch] text-[14px] text-white">
           Программа помогает запустить Roblox на слабом и на новом компьютере, подсказывает DNS-серверы
           для игроков из России и не даёт Roblox остаться в фоне после закрытия окна игры.
         </p>
@@ -95,7 +95,7 @@ export default function DocsPage() {
               {section.items.map((item) => (
                 <div key={item.term}>
                   <dt className="text-[14px] text-slate-100">{item.term}</dt>
-                  <dd className="mt-0.5 text-[13px] leading-6 text-slate-300">{item.text}</dd>
+                  <dd className="mt-0.5 text-[13px] leading-6 text-white">{item.text}</dd>
                 </div>
               ))}
             </dl>
@@ -107,21 +107,21 @@ export default function DocsPage() {
           <dl className="flex flex-col gap-3">
             <div>
               <dt className="text-[14px] text-slate-100">Оконная версия</dt>
-              <dd className="mt-0.5 text-[13px] leading-6 text-slate-300">
+              <dd className="mt-0.5 text-[13px] leading-6 text-white">
                 Python-приложение в папке rbx_helper: запуск «Запуск RBX Helper.bat», сборка EXE —
                 «Сборка EXE.bat».
               </dd>
             </div>
             <div>
               <dt className="text-[14px] text-slate-100">Этот интерфейс</dt>
-              <dd className="mt-0.5 text-[13px] leading-6 text-slate-300">
+              <dd className="mt-0.5 text-[13px] leading-6 text-white">
                 Папка ui на React 19, Tailwind 4 и компонентах liquid-glass. Данные пока
                 демонстрационные, подключение к Python-ядру — следующий шаг.
               </dd>
             </div>
             <div>
               <dt className="text-[14px] text-slate-100">Логи</dt>
-              <dd className="mt-0.5 text-[13px] leading-6 text-slate-300">
+              <dd className="mt-0.5 text-[13px] leading-6 text-white">
                 %APPDATA%\RBXHelper\logs — журнал запусков и отдельные файлы с трассировкой ошибок.
               </dd>
             </div>
