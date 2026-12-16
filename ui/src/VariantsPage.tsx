@@ -58,7 +58,7 @@ function Logo({ small = false }: { small?: boolean }) {
 
 function LogLines({ n = 5 }: { n?: number }) {
   const tone: Record<string, string> = {
-    '[+]': 'text-emerald-300',
+    '[+]': 'text-white',
     '[i]': 'text-sky-300',
     '[!]': 'text-amber-300',
   }
@@ -103,7 +103,7 @@ function Specs() {
     <div className="space-y-2 text-sm">
       {rows.map(([k, v]) => (
         <div key={k} className="flex justify-between gap-4">
-          <span className="text-slate-300">{k}</span>
+          <span className="text-white">{k}</span>
           <span>{v}</span>
         </div>
       ))}
@@ -162,7 +162,7 @@ function V1() {
               {DNS.map((d, i) => (
                 <div key={d.ip} className={`flex justify-between rounded-2xl border px-4 py-3 ${i === 0 ? 'border-white/50 bg-white/20' : 'border-white/10 bg-white/5'}`}>
                   <span className="text-sm">{d.name} · {d.ip}</span>
-                  <span className="text-sm text-emerald-300">{d.ms}</span>
+                  <span className="text-sm text-white">{d.ms}</span>
                 </div>
               ))}
             </div>
@@ -188,7 +188,7 @@ function V2() {
           <Logo small />
           <nav className="mt-8 space-y-2">
             {items.map((it, i) => (
-              <div key={it} className={`rounded-2xl px-4 py-2.5 text-sm ${i === 0 ? 'bg-white/20 font-medium' : 'text-slate-200'}`}>{it}</div>
+              <div key={it} className={`rounded-2xl px-4 py-2.5 text-sm ${i === 0 ? 'bg-white/20 font-medium' : 'text-white'}`}>{it}</div>
             ))}
           </nav>
           <div className="mt-8">
@@ -207,7 +207,7 @@ function V2() {
                   <span className="text-base font-medium">{p.name}</span>
                   {i === 0 ? <GlassBadge>выбран</GlassBadge> : null}
                 </div>
-                <p className="mt-2 text-sm text-slate-200">{p.note}</p>
+                <p className="mt-2 text-sm text-white">{p.note}</p>
               </GlassCard>
             ))}
           </div>
@@ -249,7 +249,7 @@ function V3() {
           <GlassCard className="p-5" tint={0.82}>
             <h2 className="mb-2 text-sm font-medium">DNS</h2>
             <p className="text-2xl font-semibold">12 мс</p>
-            <p className="text-xs text-slate-200">Cloudflare 1.1.1.1</p>
+            <p className="text-xs text-white">Cloudflare 1.1.1.1</p>
           </GlassCard>
           <GlassCard className="p-5" tint={0.82}>
             <h2 className="mb-2 text-sm font-medium">Лог</h2>
@@ -268,7 +268,7 @@ function V4() {
       <div className="flex min-h-dvh items-center justify-center p-8">
         <GlassCard className="w-[560px] p-8 text-center" tint={0.86}>
           <div className="flex justify-center"><Logo /></div>
-          <p className="mt-6 text-sm text-slate-200">Профиль производительности</p>
+          <p className="mt-6 text-sm text-white">Профиль производительности</p>
           <h1 className="mt-1 text-3xl font-semibold">Старый ПК</h1>
           <div className="mt-5 flex justify-center gap-2">
             {['Старый ПК', 'Баланс', 'Новый ПК'].map((p, i) => (
@@ -310,7 +310,7 @@ function V5() {
         <div className="mb-4 grid grid-cols-4 gap-4">
           {kpis.map(([k, v]) => (
             <GlassCard key={k} className="p-4" tint={0.8}>
-              <p className="text-xs text-slate-200">{k}</p>
+              <p className="text-xs text-white">{k}</p>
               <p className="mt-1 text-2xl font-semibold">{v}</p>
             </GlassCard>
           ))}
@@ -322,7 +322,7 @@ function V5() {
               {PROFILES.map((p, i) => (
                 <div key={p.name} className={`rounded-2xl border p-3 ${i === 0 ? 'border-white/50 bg-white/20' : 'border-white/10 bg-white/5'}`}>
                   <div className="text-sm font-medium">{p.name}</div>
-                  <div className="text-xs text-slate-200">{p.note}</div>
+                  <div className="text-xs text-white">{p.note}</div>
                 </div>
               ))}
             </div>
@@ -345,7 +345,7 @@ function V6() {
         <div className="flex flex-col justify-between p-9">
           <Logo />
           <div>
-            <p className="text-sm text-slate-200">Профиль</p>
+            <p className="text-sm text-white">Профиль</p>
             <h1 className="mt-1 text-4xl font-semibold">Старый ПК</h1>
             <p className="mt-2 text-sm text-white">45 fps · тени выключены</p>
             <div className="mt-6 flex gap-3">
@@ -397,8 +397,8 @@ function V7() {
                 {DNS.map((d, i) => (
                   <div key={d.ip} className={`flex items-center justify-between rounded-2xl border px-4 py-3 ${i === 0 ? 'border-white/50 bg-white/20' : 'border-white/10 bg-white/5'}`}>
                     <span className="text-sm">{d.name}</span>
-                    <span className="text-xs text-slate-200">{d.ip}</span>
-                    <span className="text-sm text-emerald-300">{d.ms}</span>
+                    <span className="text-xs text-white">{d.ip}</span>
+                    <span className="text-sm text-white">{d.ms}</span>
                   </div>
                 ))}
               </div>
@@ -454,7 +454,7 @@ function V9() {
       <div className="mx-auto max-w-[1120px] px-8 py-8">
         <div className="mb-6 flex items-center justify-between">
           <div>
-            <p className="text-xs uppercase tracking-widest text-slate-200">DNS для Roblox</p>
+            <p className="text-xs uppercase tracking-widest text-white">DNS для Roblox</p>
             <h1 className="mt-1 text-3xl font-semibold">Выберите сервер</h1>
           </div>
           <div className="flex gap-2">
@@ -467,10 +467,10 @@ function V9() {
             <GlassCard key={d.ip} className={`p-5 ${i === 0 ? 'ring-2 ring-white/50' : ''}`} tint={i === 0 ? 0.9 : 0.78}>
               <div className="flex items-center justify-between">
                 <span className="text-base font-medium">{d.name}</span>
-                <span className="text-sm text-emerald-300">{d.ms}</span>
+                <span className="text-sm text-white">{d.ms}</span>
               </div>
               <p className="mt-3 font-mono text-lg">{d.ip}</p>
-              <p className="mt-1 text-xs text-slate-200">{i === 0 ? 'выбран' : 'нажмите, чтобы выбрать'}</p>
+              <p className="mt-1 text-xs text-white">{i === 0 ? 'выбран' : 'нажмите, чтобы выбрать'}</p>
             </GlassCard>
           ))}
         </div>
@@ -499,20 +499,20 @@ function V10() {
         <GlassCard className="p-6" tint={0.88}>
           <div className="mb-4 flex items-center justify-between">
             <h1 className="text-lg font-semibold">Консоль</h1>
-            <span className="font-mono text-xs text-slate-200">launch.log</span>
+            <span className="font-mono text-xs text-white">launch.log</span>
           </div>
           <div className="rounded-2xl border border-white/10 bg-black/40 p-5">
             <div className="space-y-2 font-mono text-[13px]">
-              <div className="text-slate-300">$ RBXHelper --profile old-pc --dns 1.1.1.1</div>
+              <div className="text-white">$ RBXHelper --profile old-pc --dns 1.1.1.1</div>
               <LogLines n={5} />
-              <div className="text-emerald-300">[+] Готово: Roblox запущен, сторож активен</div>
+              <div className="text-white">[+] Готово: Roblox запущен, сторож активен</div>
             </div>
           </div>
         </GlassCard>
         <div className="mt-4 grid grid-cols-3 gap-4">
-          <GlassCard className="p-4" tint={0.78}><p className="text-xs text-slate-200">Профиль</p><p className="text-lg font-medium">Старый ПК</p></GlassCard>
-          <GlassCard className="p-4" tint={0.78}><p className="text-xs text-slate-200">DNS</p><p className="text-lg font-medium">1.1.1.1 · 12 мс</p></GlassCard>
-          <GlassCard className="p-4" tint={0.78}><p className="text-xs text-slate-200">Сторож процессов</p><p className="text-lg font-medium">Включён</p></GlassCard>
+          <GlassCard className="p-4" tint={0.78}><p className="text-xs text-white">Профиль</p><p className="text-lg font-medium">Старый ПК</p></GlassCard>
+          <GlassCard className="p-4" tint={0.78}><p className="text-xs text-white">DNS</p><p className="text-lg font-medium">1.1.1.1 · 12 мс</p></GlassCard>
+          <GlassCard className="p-4" tint={0.78}><p className="text-xs text-white">Сторож процессов</p><p className="text-lg font-medium">Включён</p></GlassCard>
         </div>
       </div>
     </Bg>
@@ -526,13 +526,13 @@ function Sidebar({ active = 'DNS' }: { active?: string }) {
       <Logo small />
       <nav className="mt-7 space-y-1.5">
         {items.map((it) => (
-          <div key={it} className={`rounded-2xl px-4 py-2.5 text-sm ${it === active ? 'bg-white/20 font-medium' : 'text-slate-200'}`}>{it}</div>
+          <div key={it} className={`rounded-2xl px-4 py-2.5 text-sm ${it === active ? 'bg-white/20 font-medium' : 'text-white'}`}>{it}</div>
         ))}
       </nav>
       <div className="mt-7 space-y-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-xs">
-        <p className="text-slate-200">Текущий DNS</p>
+        <p className="text-white">Текущий DNS</p>
         <p className="text-sm font-medium">1.1.1.1 · 12 мс</p>
-        <p className="text-slate-200">Только РФ · выкл</p>
+        <p className="text-white">Только РФ · выкл</p>
       </div>
     </aside>
   )
@@ -547,7 +547,7 @@ function V11() {
         <main className="flex-1 p-4 md:p-8">
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs uppercase tracking-widest text-slate-200">DNS для Roblox</p>
+              <p className="text-xs uppercase tracking-widest text-white">DNS для Roblox</p>
               <h1 className="mt-1 text-2xl font-semibold">Выберите сервер</h1>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -560,7 +560,7 @@ function V11() {
               <GlassCard key={d.ip} className={`p-5 ${i === 0 ? 'ring-2 ring-white/50' : ''}`} tint={i === 0 ? 0.9 : 0.78}>
                 <div className="flex items-center justify-between">
                   <span className="text-base font-medium">{d.name}</span>
-                  <span className="text-sm text-emerald-300">{d.ms}</span>
+                  <span className="text-sm text-white">{d.ms}</span>
                 </div>
                 <p className="mt-3 font-mono text-lg">{d.ip}</p>
                 <p className="mt-1 text-xs text-white">{i === 0 ? 'выбран' : 'нажмите, чтобы выбрать'}</p>
@@ -585,16 +585,16 @@ function V12() {
         <Sidebar />
         <main className="flex-1 p-8">
           <h1 className="text-2xl font-semibold">DNS для Roblox</h1>
-          <p className="mt-1 text-sm text-slate-200">Пинг проверяется перед применением — мёртвый адрес не выберется.</p>
+          <p className="mt-1 text-sm text-white">Пинг проверяется перед применением — мёртвый адрес не выберется.</p>
           <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
             {DNS.map((d, i) => (
               <GlassCard key={d.ip} className={`p-5 ${i === 0 ? 'ring-2 ring-white/50' : ''}`} tint={i === 0 ? 0.9 : 0.78}>
                 <div className="flex items-start justify-between">
                   <div>
                     <p className="text-lg font-medium">{d.name}</p>
-                    <p className="mt-1 font-mono text-sm text-slate-200">{d.ip}</p>
+                    <p className="mt-1 font-mono text-sm text-white">{d.ip}</p>
                   </div>
-                  <span className="text-2xl font-semibold text-emerald-300">{d.ms}</span>
+                  <span className="text-2xl font-semibold text-white">{d.ms}</span>
                 </div>
                 <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
                   <div className="h-full rounded-full bg-emerald-400" style={{ width: `${100 - i * 14}%` }} />
@@ -625,8 +625,8 @@ function V13() {
               {DNS.map((d, i) => (
                 <div key={d.ip} className={`flex items-center justify-between rounded-2xl border px-4 py-3 ${i === 0 ? 'border-white/50 bg-white/20' : 'border-white/10 bg-white/5'}`}>
                   <span className="text-sm font-medium">{d.name}</span>
-                  <span className="font-mono text-xs text-slate-200">{d.ip}</span>
-                  <span className="text-sm text-emerald-300">{d.ms}</span>
+                  <span className="font-mono text-xs text-white">{d.ip}</span>
+                  <span className="text-sm text-white">{d.ms}</span>
                 </div>
               ))}
             </div>
@@ -634,11 +634,11 @@ function V13() {
           <GlassCard className="w-full shrink-0 p-6 lg:w-[300px]" tint={0.86}>
             <GlassBadge>выбран</GlassBadge>
             <h2 className="mt-4 text-2xl font-semibold">Cloudflare</h2>
-            <p className="mt-1 font-mono text-sm text-slate-200">1.1.1.1</p>
+            <p className="mt-1 font-mono text-sm text-white">1.1.1.1</p>
             <div className="mt-5 space-y-2 text-sm">
-              <div className="flex justify-between"><span className="text-slate-300">Пинг</span><span className="text-emerald-300">12 мс</span></div>
-              <div className="flex justify-between"><span className="text-slate-300">DNS-over-HTTPS</span><span>да</span></div>
-              <div className="flex justify-between"><span className="text-slate-300">Работает в РФ</span><span>да</span></div>
+              <div className="flex justify-between"><span className="text-white">Пинг</span><span className="text-white">12 мс</span></div>
+              <div className="flex justify-between"><span className="text-white">DNS-over-HTTPS</span><span>да</span></div>
+              <div className="flex justify-between"><span className="text-white">Работает в РФ</span><span>да</span></div>
             </div>
             <div className="mt-6 space-y-2">
               <GlassButton material="tinted" className="w-full bg-sky-500 text-white">Применить DNS</GlassButton>
@@ -667,16 +667,16 @@ function V14() {
             </div>
           </div>
           <GlassCard className="overflow-x-auto p-5" tint={0.84}>
-            <div className="mb-3 grid grid-cols-[1.2fr_1.2fr_0.6fr_0.5fr] px-3 text-xs uppercase tracking-wider text-slate-300">
+            <div className="mb-3 grid grid-cols-[1.2fr_1.2fr_0.6fr_0.5fr] px-3 text-xs uppercase tracking-wider text-white">
               <span>Сервер</span><span>IP</span><span>Пинг</span><span></span>
             </div>
             <div className="space-y-1.5">
               {DNS.map((d, i) => (
                 <div key={d.ip} className={`grid grid-cols-[1.2fr_1.2fr_0.6fr_0.5fr] items-center rounded-xl px-3 py-2.5 text-sm ${i === 0 ? 'bg-white/20' : 'bg-white/5'}`}>
                   <span className="font-medium">{d.name}</span>
-                  <span className="font-mono text-xs text-slate-200">{d.ip}</span>
-                  <span className="text-emerald-300">{d.ms}</span>
-                  <span className={`text-right text-xs ${i === 0 ? 'text-emerald-300' : 'text-slate-300'}`}>{i === 0 ? 'активен' : 'выбрать'}</span>
+                  <span className="font-mono text-xs text-white">{d.ip}</span>
+                  <span className="text-white">{d.ms}</span>
+                  <span className={`text-right text-xs ${i === 0 ? 'text-white' : 'text-white'}`}>{i === 0 ? 'активен' : 'выбрать'}</span>
                 </div>
               ))}
             </div>
@@ -701,7 +701,7 @@ function V15() {
           <h1 className="text-2xl font-semibold">DNS для Roblox</h1>
           <GlassCard className="mt-5 flex flex-wrap items-center justify-between gap-3 p-4" tint={0.82}>
             <div>
-              <p className="text-xs text-slate-200">Сейчас используется</p>
+              <p className="text-xs text-white">Сейчас используется</p>
               <p className="text-lg font-medium">Cloudflare · 1.1.1.1 · 12 мс</p>
             </div>
             <GlassButton material="tinted" className="bg-sky-500 text-white">Применить</GlassButton>
@@ -714,9 +714,9 @@ function V15() {
                 </span>
                 <div className="flex-1">
                   <p className="text-sm font-medium">{d.name}</p>
-                  <p className="font-mono text-xs text-slate-200">{d.ip}</p>
+                  <p className="font-mono text-xs text-white">{d.ip}</p>
                 </div>
-                <span className="text-sm text-emerald-300">{d.ms}</span>
+                <span className="text-sm text-white">{d.ms}</span>
               </div>
             ))}
           </div>
@@ -737,7 +737,7 @@ function V16() {
             <div>
               <GlassBadge>активный DNS</GlassBadge>
               <h2 className="mt-4 text-3xl font-semibold">Cloudflare</h2>
-              <p className="mt-2 font-mono text-xl text-slate-200">1.1.1.1</p>
+              <p className="mt-2 font-mono text-xl text-white">1.1.1.1</p>
               <p className="mt-4 text-sm text-white">Пинг 12 мс · работает в РФ · защита от слежки</p>
             </div>
             <div className="space-y-2">
@@ -752,9 +752,9 @@ function V16() {
                 <GlassCard key={d.ip} className="p-4" tint={0.78}>
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-medium">{d.name}</span>
-                    <span className="text-xs text-emerald-300">{d.ms}</span>
+                    <span className="text-xs text-white">{d.ms}</span>
                   </div>
-                  <p className="mt-2 font-mono text-xs text-slate-200">{d.ip}</p>
+                  <p className="mt-2 font-mono text-xs text-white">{d.ip}</p>
                 </GlassCard>
               ))}
             </div>
