@@ -1,0 +1,17 @@
+appId: com.rbxhelper.app
+productName: RBXHelper
+directories:
+  output: release
+files:
+  - dist/**/*
+  - electron/**/*
+  - package.json
+win:
+  target:
+    - target: portable
+      arch:
+        - x64
+  artifactName: RBXHelper.exe
+portable:
+  artifactName: RBXHelper.exe
+npmRebuild: false

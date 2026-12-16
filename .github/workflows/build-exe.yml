@@ -12,51 +12,67 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: ui
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-node@v4
         with:
-          python-version: '3.12'
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
 
-      - name: Install PyInstaller
-        run: python -m pip install --upgrade pyinstaller
+      - name: Install dependencies
+        run: npm ci
 
-      - name: Build one-file windowed exe
-        run: python -m PyInstaller --onefile --windowed --name RBXHelper --collect-submodules rbx_helper --hidden-import tkinter --distpath exe --workpath build --specpath build main.py
+      - name: Build UI for Electron
+        run: npm run build:electron
+
+      - name: Package portable Windows exe (Electron, no Python)
+        run: npx electron-builder --win --x64
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
       - name: Smoke test the exe starts without Python
         shell: pwsh
+        working-directory: .
         run: |
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
-          $p = Start-Process -FilePath "exe\RBXHelper.exe" -ArgumentList "--version" -Wait -PassThru
+          $p = Start-Process -FilePath "ui\release\RBXHelper.exe" -ArgumentList "--version" -Wait -PassThru
           Write-Host "exit code: $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "RBXHelper.exe failed to start: exit $($p.ExitCode)" }
 
       - name: Show result
+        shell: pwsh
+        working-directory: .
         run: |
-          dir exe
-          (Get-Item exe\RBXHelper.exe).Length / 1MB
+          dir ui\release
+          "{0:N1} MB" -f ((Get-Item ui\release\RBXHelper.exe).Length / 1MB)
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: RBXHelper-exe
-          path: exe/RBXHelper.exe
+          path: ui/release/RBXHelper.exe
           if-no-files-found: error
 
       - name: Publish release asset on tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: exe/RBXHelper.exe
+          files: ui/release/RBXHelper.exe
 
       - name: Commit the exe back to the repository
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        working-directory: .
         run: |
           git config user.name "RBXHelper CI"
           git config user.email "ci@users.noreply.github.com"
           New-Item -ItemType Directory -Force -Path bin | Out-Null
-          Copy-Item exe\RBXHelper.exe bin\RBXHelper.exe
+          Copy-Item ui\release\RBXHelper.exe bin\RBXHelper.exe
           git add bin/RBXHelper.exe
           git diff --cached --quiet; if ($LASTEXITCODE -eq 0) { Write-Host "exe unchanged"; exit 0 }
           git commit -m "Build RBXHelper.exe [skip ci]"

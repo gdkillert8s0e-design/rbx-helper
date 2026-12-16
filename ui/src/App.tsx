@@ -1,331 +1,1018 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 
+import {
+  CATALOG,
+  CATALOG_SERVERS,
+  ROBLOX_DOWNLOAD_URL,
+  getBridge,
+  isDesktopBridge,
+  type DnsCheckResult,
+  type DnsServerInfo,
+  type InitData,
+  type LogLine,
+  type Settings,
+} from './api'
 import { GlassBadge } from './components/liquid-glass/glass-badge'
 import { GlassButton } from './components/liquid-glass/glass-button'
 import { GlassCard } from './components/liquid-glass/glass-card'
-import { GlassTabs } from './components/liquid-glass/glass-tabs'
 import { Switch } from './components/liquid-glass/controls/Switch'
-import { Link } from 'react-router-dom'
-import {
-  DEMO_LOG,
-  DNS_SERVERS,
-  PC_SPECS,
-  PROFILES,
-  RUSSIA_PRESET,
-  type DnsServer,
-  type LogEntry,
-  type Profile,
-} from './data'
 
-const TABS = [
-  { value: 'launch', label: 'Запуск' },
-  { value: 'dns', label: 'DNS для Roblox' },
-  { value: 'log', label: 'Лог' },
-] as const
+type Tab = 'launch' | 'dns' | 'log' | 'settings'
+type DnsFilter = 'all' | 'russia' | 'recommended'
+type PingState = DnsCheckResult | 'checking'
 
-type Tab = (typeof TABS)[number]['value']
+const PROFILES: { id: Settings['profile']; name: string; note: string }[] = [
+  { id: 'old', name: 'Старый ПК', note: '45 fps · тени выключены · лёгкая графика' },
+  { id: 'balanced', name: 'Баланс', note: '60 fps · среднее качество' },
+  { id: 'new', name: 'Новый ПК', note: '120 fps · полное качество' },
+  { id: 'none', name: 'Без изменений', note: 'не трогать настройки Roblox' },
+]
 
-const LOG_MARK: Record<LogEntry['level'], string> = {
-  info: '[i]',
-  ok: '[+]',
-  warn: '[!]',
-  error: '[X]',
+const NAV: { id: Tab; label: string }[] = [
+  { id: 'launch', label: 'Запуск' },
+  { id: 'dns', label: 'DNS для Roblox' },
+  { id: 'log', label: 'Лог' },
+  { id: 'settings', label: 'Настройки' },
+]
+
+const DEFAULT_SETTINGS: Settings = {
+  profile: 'old',
+  autoUpdate: true,
+  watchdog: true,
+  hosts: false,
+  adapter: '',
+  serverId: '',
 }
 
-const LOG_COLOR: Record<LogEntry['level'], string> = {
-  info: 'text-sky-100',
-  ok: 'text-emerald-100',
-  warn: 'text-amber-100',
-  error: 'text-rose-100',
-}
-
-function pingTone(ms: number | null) {
-  if (ms === null) return 'text-slate-300'
-  if (ms < 30) return 'text-emerald-300'
-  if (ms < 70) return 'text-amber-300'
-  return 'text-rose-300'
-}
-
-function SectionTitle({ children, note }: { children: string; note?: string }) {
+function Bg({ children }: { children: ReactNode }) {
   return (
-    <div className="mb-3 flex items-baseline justify-between gap-3">
-      <h2 className="text-[15px] font-medium tracking-tight text-white">{children}</h2>
-      {note ? <span className="text-[13px] text-slate-300">{note}</span> : null}
+    <div className="relative min-h-dvh w-full overflow-hidden bg-[#060915] text-white">
+      <div className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-indigo-600/40 blur-3xl" />
+      <div className="pointer-events-none absolute -right-32 top-1/3 h-[480px] w-[480px] rounded-full bg-emerald-500/30 blur-3xl" />
+      <div className="pointer-events-none absolute bottom-[-160px] left-1/3 h-[420px] w-[420px] rounded-full bg-fuchsia-600/25 blur-3xl" />
+      <div className="relative">{children}</div>
     </div>
   )
 }
 
-function SpecRow({ label, value }: { label: string; value: string }) {
+function Logo() {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-1.5">
-      <span className="text-[13px] text-slate-300">{label}</span>
-      <span className="text-[13px] text-slate-100">{value}</span>
+    <div className="flex items-center gap-2.5">
+      <GlassBadge>v1.0</GlassBadge>
+      <span className="text-base font-semibold">RBX Helper</span>
     </div>
   )
 }
 
-function LaunchPanel({
-  profile,
-  setProfile,
-  autoUpdate,
-  setAutoUpdate,
-  watchdog,
-  setWatchdog,
-}: {
-  profile: Profile
-  setProfile: (value: Profile) => void
-  autoUpdate: boolean
-  setAutoUpdate: (value: boolean) => void
-  watchdog: boolean
-  setWatchdog: (value: boolean) => void
-}) {
-  const current = PROFILES.find((item) => item.value === profile)!
+function markClass(level: LogLine['level']) {
+  if (level === 'ok') return 'bg-emerald-700 text-white'
+  if (level === 'warn') return 'bg-amber-700 text-white'
+  if (level === 'error') return 'bg-rose-700 text-white'
+  return 'bg-sky-700 text-white'
+}
+
+function LogRow({ line }: { line: LogLine }) {
   return (
-    <div className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-      <GlassCard className="p-5" tint={0.82}>
-        <SectionTitle note="FastFlags">Профиль производительности</SectionTitle>
-        <div className="flex flex-col gap-2">
-          {PROFILES.map((item) => (
-            <button
-              key={item.value}
-              type="button"
-              onClick={() => setProfile(item.value)}
-              className={`rounded-2xl border px-4 py-3 text-left transition ${
-                item.value === profile
-                  ? 'border-white/40 bg-white/20 text-white'
-                  : 'border-white/15 bg-white/5 text-slate-200 hover:border-white/25 hover:bg-white/10'
-              }`}
-            >
-              <span className="block text-[14px] font-medium">{item.label}</span>
-              <span className="mt-0.5 block text-[13px] text-slate-300">{item.hint}</span>
-            </button>
-          ))}
-        </div>
-        <p className="mt-3 text-[13px] text-slate-300">
-          Выбрано: {current.label}. Флаги пишутся в ClientSettings\ClientAppSettings.json.
-        </p>
-      </GlassCard>
-
-      <div className="flex flex-col gap-4">
-        <GlassCard className="p-5" tint={0.82}>
-          <SectionTitle note="Intel HD 4400">Ваш компьютер</SectionTitle>
-          <div className="divide-y divide-white/10">
-            {PC_SPECS.map((spec) => (
-              <SpecRow key={spec.label} label={spec.label} value={spec.value} />
-            ))}
-          </div>
-          <p className="mt-3 text-[13px] text-amber-200">
-            ПК слабый: рекомендуется профиль «Старый ПК».
-          </p>
-        </GlassCard>
-
-        <GlassCard className="p-5" tint={0.82}>
-          <SectionTitle>Опции запуска</SectionTitle>
-          <div className="flex flex-col gap-3">
-            <Switch
-              checked={autoUpdate}
-              onChange={setAutoUpdate}
-              label="Авто-обновление Roblox"
-              description="Проверять версию при запуске"
-            />
-            <Switch
-              checked={watchdog}
-              onChange={setWatchdog}
-              label="Сторож процессов"
-              description="Закрывать Roblox после закрытия окна"
-            />
-          </div>
-        </GlassCard>
-      </div>
-
-      <div className="flex flex-col gap-2 lg:col-span-2 sm:flex-row">
-        <GlassButton material="tinted" className="bg-emerald-500 text-white" size="lg">
-          Запустить Roblox
-        </GlassButton>
-        <GlassButton size="lg">Обновить</GlassButton>
-        <GlassButton size="lg">Скачать Roblox</GlassButton>
-      </div>
+    <div className="flex items-start gap-2 font-mono text-xs leading-relaxed">
+      <span className={`shrink-0 rounded px-1 font-semibold ${markClass(line.level)}`}>{line.mark}</span>
+      <span className="break-all text-white">{line.text}</span>
     </div>
   )
 }
 
-function DnsPanel({
-  server,
-  setServer,
-  hosts,
-  setHosts,
-  russiaOnly,
-  setRussiaOnly,
-}: {
-  server: DnsServer
-  setServer: (value: DnsServer) => void
-  hosts: boolean
-  setHosts: (value: boolean) => void
-  russiaOnly: boolean
-  setRussiaOnly: (value: boolean) => void
-}) {
-  const list = russiaOnly ? RUSSIA_PRESET : DNS_SERVERS
-  return (
-    <div className="grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
-      <GlassCard className="p-5" tint={0.82}>
-        <SectionTitle note={`${list.length} из ${DNS_SERVERS.length}`}>DNS-серверы</SectionTitle>
-        <div className="mb-3">
-          <Switch
-            size="sm"
-            checked={russiaOnly}
-            onChange={setRussiaOnly}
-            label="Только рекомендованные для РФ"
-          />
-        </div>
-        <div className="flex max-h-[320px] flex-col gap-1 overflow-y-auto pr-1">
-          {list.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setServer(item)}
-              className={`flex items-center justify-between gap-3 rounded-xl px-3 py-2 text-left transition ${
-                item.id === server.id
-                  ? 'bg-white/20 text-white'
-                  : 'text-slate-200 hover:bg-white/10'
-              }`}
-            >
-              <span className="min-w-0">
-                <span className="block truncate text-[13px]">{item.name}</span>
-                <span className="block truncate text-[13px] text-slate-300">
-                  {item.ipv4.join(' · ')}
-                </span>
-              </span>
-              <span className={`shrink-0 text-[13px] tabular-nums ${pingTone(item.pingMs)}`}>
-                {item.pingMs ?? '—'} мс
-              </span>
-            </button>
-          ))}
-        </div>
-      </GlassCard>
-
-      <div className="flex flex-col gap-4">
-        <GlassCard className="p-5" tint={0.82}>
-          <SectionTitle note={server.category}>Выбранный сервер</SectionTitle>
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-[18px] font-medium text-white">{server.name}</h3>
-            <span className={`text-[13px] tabular-nums ${pingTone(server.pingMs)}`}>
-              {server.pingMs ?? '—'} мс
-            </span>
-          </div>
-          <div className="mt-3 divide-y divide-white/10">
-            <SpecRow label="IPv4" value={server.ipv4.join(', ')} />
-            {server.ipv6 ? <SpecRow label="IPv6" value={server.ipv6.join(', ')} /> : null}
-            <SpecRow label="DoH" value={server.doh ? 'поддерживается' : 'нет'} />
-          </div>
-          <p className="mt-3 text-[13px] text-slate-300">
-            Программа проверит сервер пингом и применит его через PowerShell с правами
-            администратора. Для РФ чаще всего работает Comss.one и Yandex.
-          </p>
-        </GlassCard>
-
-        <GlassCard className="p-5" tint={0.82}>
-          <SectionTitle>Дополнительно</SectionTitle>
-          <Switch
-            checked={hosts}
-            onChange={setHosts}
-            label="Закрепить домены Roblox в hosts"
-            description="Помогает, когда смены DNS мало"
-          />
-          <div className="mt-4 flex flex-wrap gap-2">
-            <GlassButton material="tinted" className="bg-sky-500 text-white">
-              Применить DNS
-            </GlassButton>
-            <GlassButton>Сбросить на автоматический</GlassButton>
-          </div>
-        </GlassCard>
-      </div>
-    </div>
-  )
-}
-
-function LogPanel() {
-  return (
-    <GlassCard className="p-5" tint={0.82}>
-      <SectionTitle note="%APPDATA%\RBXHelper\logs">Лог запуска</SectionTitle>
-      <div className="max-h-[360px] overflow-y-auto rounded-xl bg-[#080d19] p-4 font-mono text-[13px] leading-6">
-        {DEMO_LOG.map((line, index) => (
-          <div key={index} className={LOG_COLOR[line.level]}>
-            <span className="mr-2 text-slate-400">{LOG_MARK[line.level]}</span>
-            {line.text}
-          </div>
-        ))}
-      </div>
-      <p className="mt-3 text-[13px] text-slate-300">
-        Если Roblox не запустился, здесь будет причина и путь к файлу с подробностями.
-      </p>
-    </GlassCard>
-  )
+function FieldLabel({ children }: { children: ReactNode }) {
+  return <span className="text-xs font-medium uppercase tracking-wider text-white">{children}</span>
 }
 
 export default function App() {
+  const bridge = useMemo(() => getBridge(), [])
+  const desktop = isDesktopBridge()
+
+  const [booted, setBooted] = useState(false)
+  const [initData, setInitData] = useState<InitData | null>(null)
   const [tab, setTab] = useState<Tab>('launch')
-  const [profile, setProfile] = useState<Profile>('old')
-  const [autoUpdate, setAutoUpdate] = useState(true)
-  const [watchdog, setWatchdog] = useState(true)
-  const [hosts, setHosts] = useState(false)
-  const [russiaOnly, setRussiaOnly] = useState(true)
-  const [server, setServer] = useState<DnsServer>(DNS_SERVERS[0])
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
+  const [log, setLog] = useState<LogLine[]>([])
+  const [servers, setServers] = useState<DnsServerInfo[]>(CATALOG_SERVERS)
+  const [recommendedNames, setRecommendedNames] = useState<string[]>(CATALOG.recommended)
+  const [filter, setFilter] = useState<DnsFilter>('all')
+  const [search, setSearch] = useState('')
+  const [selectedServerId, setSelectedServerId] = useState('')
+  const [pings, setPings] = useState<Record<string, PingState>>({})
+  const [checkingAll, setCheckingAll] = useState(false)
+  const [adapters, setAdapters] = useState<{ name: string; description: string }[]>([])
+  const [currentDns, setCurrentDns] = useState<string[]>([])
+  const [status, setStatus] = useState<{ tone: 'ok' | 'warn' | 'error'; text: string } | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [placeUrl, setPlaceUrl] = useState('')
+  const [downloadUrl, setDownloadUrl] = useState<string | null>(null)
+  const [hostsPinned, setHostsPinned] = useState(false)
+  const [updateNote, setUpdateNote] = useState<string | null>(null)
+  const logEndRef = useRef<HTMLDivElement | null>(null)
+
+  const refreshCurrentDns = useCallback(
+    async (adapterName: string) => {
+      if (!adapterName) return
+      const res = await bridge.dnsCurrent({ adapter: adapterName })
+      if (res.ok) setCurrentDns(res.addresses)
+    },
+    [bridge],
+  )
+
+  useEffect(() => {
+    let active = true
+    const unsubscribe = bridge.onLogLine((line) => {
+      if (!active) return
+      setLog((prev) => [...prev, line])
+    })
+    ;(async () => {
+      try {
+        const data = await bridge.init()
+        if (!active) return
+        setInitData(data)
+        setLog(data.log)
+        const merged: Settings = { ...DEFAULT_SETTINGS, ...data.settings }
+        setSettings(merged)
+        setAdapters(data.adapters)
+        setHostsPinned(data.hostsStatus.pinned)
+        const catalog = await bridge.dnsCatalog()
+        if (!active) return
+        setServers(catalog.servers)
+        setRecommendedNames(catalog.recommended)
+        const firstRecommended =
+          catalog.servers.find((s) => s.name === catalog.recommended[0]) ||
+          catalog.servers.find((s) => s.name.toLowerCase().includes('comss.one game')) ||
+          catalog.servers[0]
+        const selectedId = merged.serverId || (firstRecommended ? firstRecommended.id : '')
+        setSelectedServerId(selectedId)
+        const adapterName = merged.adapter || (data.adapters[0] ? data.adapters[0].name : '')
+        if (!merged.adapter && adapterName) setSettings((prev) => ({ ...prev, adapter: adapterName }))
+        if (adapterName) void refreshCurrentDns(adapterName)
+        const ids = catalog.servers
+          .filter((s) => catalog.recommended.includes(s.name))
+          .slice(0, 6)
+          .map((s) => s.id)
+        if (ids.length) {
+          setPings((prev) => {
+            const next = { ...prev }
+            for (const id of ids) next[id] = 'checking'
+            return next
+          })
+          const results = await bridge.dnsCheckMany({ ids, timeout: 2.0 })
+          if (!active) return
+          setPings((prev) => ({ ...prev, ...results }))
+        }
+      } finally {
+        if (active) setBooted(true)
+      }
+    })()
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [bridge, refreshCurrentDns])
+
+  useEffect(() => {
+    if (tab === 'log') logEndRef.current?.scrollIntoView({ block: 'end' })
+  }, [tab, log.length])
+
+  const savePatch = useCallback(
+    (patch: Partial<Settings>) => {
+      setSettings((prev) => {
+        const next = { ...prev, ...patch }
+        void bridge.saveSettings(patch)
+        return next
+      })
+    },
+    [bridge],
+  )
+
+  const recommendedSet = useMemo(() => new Set(recommendedNames), [recommendedNames])
+
+  const visibleServers = useMemo(() => {
+    const query = search.trim().toLowerCase()
+    return servers.filter((srv) => {
+      if (filter === 'russia' && srv.category !== 'russia') return false
+      if (filter === 'recommended' && !recommendedSet.has(srv.name)) return false
+      if (query) {
+        const hay = `${srv.name} ${srv.ipv4.join(' ')} ${srv.ipv6.join(' ')}`.toLowerCase()
+        if (!hay.includes(query)) return false
+      }
+      return true
+    })
+  }, [servers, filter, search, recommendedSet])
+
+  const selectedServer = useMemo(
+    () => servers.find((s) => s.id === selectedServerId) || null,
+    [servers, selectedServerId],
+  )
+
+  const selectedPing = selectedServer ? pings[selectedServer.id] : undefined
+
+  const checkVisiblePings = useCallback(async () => {
+    if (!visibleServers.length) return
+    setCheckingAll(true)
+    const ids = visibleServers.map((s) => s.id)
+    setPings((prev) => {
+      const next = { ...prev }
+      for (const id of ids) next[id] = 'checking'
+      return next
+    })
+    try {
+      const results = await bridge.dnsCheckMany({ ids, timeout: 2.0 })
+      setPings((prev) => ({ ...prev, ...results }))
+      const okCount = Object.values(results).filter((r) => r.ok).length
+      setStatus({ tone: 'ok', text: `Проверено серверов: ${ids.length}, ответили: ${okCount}.` })
+    } catch (exc) {
+      setStatus({ tone: 'error', text: `Ошибка проверки пинга: ${String(exc)}` })
+    } finally {
+      setCheckingAll(false)
+    }
+  }, [bridge, visibleServers])
+
+  const selectServer = useCallback(
+    (srv: DnsServerInfo) => {
+      setSelectedServerId(srv.id)
+      savePatch({ serverId: srv.id })
+    },
+    [savePatch],
+  )
+
+  const applySelectedDns = useCallback(async () => {
+    if (!selectedServer) {
+      setStatus({ tone: 'warn', text: 'Сначала выберите DNS-сервер.' })
+      return
+    }
+    if (!settings.adapter) {
+      setStatus({ tone: 'warn', text: 'Не выбран сетевой адаптер.' })
+      return
+    }
+    setBusy('apply')
+    setStatus(null)
+    try {
+      const res = await bridge.dnsApply({
+        serverId: selectedServer.id,
+        adapter: settings.adapter,
+        hosts: settings.hosts,
+      })
+      if (res.ok) {
+        setStatus({
+          tone: 'ok',
+          text: `DNS «${selectedServer.name}» применён на адаптере «${settings.adapter}»${
+            res.pinned ? `, закреплено доменов: ${res.pinned}` : ''
+          }.`,
+        })
+        if (res.pinned) setHostsPinned(true)
+        await refreshCurrentDns(settings.adapter)
+      } else {
+        setStatus({ tone: 'error', text: res.error || 'Не удалось применить DNS.' })
+      }
+    } catch (exc) {
+      setStatus({ tone: 'error', text: `Ошибка применения DNS: ${String(exc)}` })
+    } finally {
+      setBusy(null)
+    }
+  }, [bridge, selectedServer, settings.adapter, settings.hosts, refreshCurrentDns])
+
+  const resetSelectedDns = useCallback(async () => {
+    if (!settings.adapter) {
+      setStatus({ tone: 'warn', text: 'Не выбран сетевой адаптер.' })
+      return
+    }
+    setBusy('reset')
+    setStatus(null)
+    try {
+      const res = await bridge.dnsReset({ adapter: settings.adapter, clearHosts: settings.hosts })
+      if (res.ok) {
+        setStatus({ tone: 'ok', text: 'DNS сброшен на автоматический.' })
+        if (settings.hosts) setHostsPinned(false)
+        await refreshCurrentDns(settings.adapter)
+      } else {
+        setStatus({ tone: 'error', text: res.error || 'Не удалось сбросить DNS.' })
+      }
+    } catch (exc) {
+      setStatus({ tone: 'error', text: `Ошибка сброса DNS: ${String(exc)}` })
+    } finally {
+      setBusy(null)
+    }
+  }, [bridge, settings.adapter, settings.hosts, refreshCurrentDns])
+
+  const launchRoblox = useCallback(async () => {
+    setBusy('launch')
+    setStatus(null)
+    setDownloadUrl(null)
+    try {
+      const res = await bridge.launch({
+        profile: settings.profile,
+        autoUpdate: settings.autoUpdate,
+        watchdog: settings.watchdog,
+        placeUrl: placeUrl.trim() || null,
+      })
+      if (res.ok) {
+        setStatus({ tone: 'ok', text: `Roblox запущен (PID ${res.pid ?? '—'}).` })
+      } else if (res.needsDownload) {
+        setDownloadUrl(ROBLOX_DOWNLOAD_URL)
+        setStatus({
+          tone: 'error',
+          text: 'Roblox не найден. Скачайте установщик кнопкой «Скачать Roblox» — подробности в логе.',
+        })
+      } else {
+        setStatus({ tone: 'error', text: res.error || 'Не удалось запустить Roblox. Подробности в логе.' })
+      }
+    } catch (exc) {
+      setStatus({ tone: 'error', text: `Ошибка запуска: ${String(exc)}` })
+    } finally {
+      setBusy(null)
+    }
+  }, [bridge, settings.profile, settings.autoUpdate, settings.watchdog, placeUrl])
+
+  const updateRoblox = useCallback(async () => {
+    setBusy('update')
+    setStatus(null)
+    setUpdateNote(null)
+    try {
+      const res = await bridge.update()
+      if (res.ok) {
+        setStatus({ tone: 'ok', text: 'Установщик обновления Roblox запущен.' })
+      } else if (res.needsDownload) {
+        setDownloadUrl(ROBLOX_DOWNLOAD_URL)
+        setStatus({ tone: 'warn', text: 'Roblox не найден — сначала скачайте установщик.' })
+      } else {
+        setStatus({ tone: 'error', text: 'Не удалось обновить Roblox. Подробности в логе.' })
+      }
+    } finally {
+      setBusy(null)
+    }
+  }, [bridge])
+
+  const checkUpdate = useCallback(async () => {
+    setBusy('check')
+    try {
+      const report = await bridge.checkUpdate()
+      setUpdateNote(report.note)
+    } finally {
+      setBusy(null)
+    }
+  }, [bridge])
+
+  const downloadRoblox = useCallback(async () => {
+    setBusy('download')
+    setStatus(null)
+    try {
+      const res = await bridge.downloadRoblox()
+      if (res.ok) {
+        setDownloadUrl(null)
+        setStatus({ tone: 'ok', text: 'Установщик Roblox скачан и запущен.' })
+      } else {
+        if (res.url) setDownloadUrl(res.url)
+        setStatus({ tone: 'warn', text: `Не удалось скачать автоматически: ${res.error || 'ошибка'}.` })
+      }
+    } finally {
+      setBusy(null)
+    }
+  }, [bridge])
+
+  const killBackground = useCallback(async () => {
+    setBusy('watchdog')
+    try {
+      const res = await bridge.watchdogKill()
+      setStatus({
+        tone: 'ok',
+        text: res.killed ? `Закрыто фоновых процессов: ${res.killed}.` : 'Фоновых процессов Roblox не найдено.',
+      })
+    } finally {
+      setBusy(null)
+    }
+  }, [bridge])
+
+  const clearHosts = useCallback(async () => {
+    setBusy('hosts')
+    try {
+      const res = await bridge.hostsClear()
+      if (res.ok) {
+        setHostsPinned(false)
+        setStatus({ tone: 'ok', text: 'Блок RBX Helper удалён из hosts.' })
+      } else {
+        setStatus({ tone: 'error', text: res.error || 'Не удалось очистить hosts.' })
+      }
+    } finally {
+      setBusy(null)
+    }
+  }, [bridge])
+
+  const openExternal = useCallback(
+    (url: string) => {
+      void bridge.openExternal(url)
+    },
+    [bridge],
+  )
+
+  const install = initData?.installs?.[0] || null
+  const pc = initData?.pcInfo
+  const currentServer = selectedServer
+  const currentPingText =
+    selectedPing && selectedPing !== 'checking'
+      ? selectedPing.ok
+        ? `${selectedPing.pingMs} мс`
+        : 'нет ответа'
+      : null
 
   return (
-    <div className="relative min-h-screen overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-indigo-900/40 via-[#070b17] to-emerald-950/40" />
-
-      <main className="relative mx-auto flex max-w-[1020px] flex-col gap-5 px-4 py-6 sm:px-6 sm:py-10">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <h1 className="text-[26px] font-medium tracking-tight text-white">RBX Helper</h1>
-            <GlassBadge>v1.0.0</GlassBadge>
+    <Bg>
+      <div className="flex min-h-dvh">
+        <aside className="hidden w-[220px] shrink-0 flex-col border-r border-white/10 bg-white/5 p-5 backdrop-blur-xl md:flex">
+          <Logo />
+          <nav className="mt-7 space-y-1.5" aria-label="Разделы">
+            {NAV.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setTab(item.id)}
+                aria-current={tab === item.id ? 'page' : undefined}
+                className={`w-full rounded-2xl px-4 py-2.5 text-left text-sm transition ${
+                  tab === item.id ? 'bg-white/20 font-medium text-white' : 'text-white hover:bg-white/10'
+                }`}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+          <div className="mt-7 space-y-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-xs">
+            <p className="text-white">Текущий DNS</p>
+            <p className="text-sm font-medium text-white">
+              {currentDns.length
+                ? currentDns.join(', ')
+                : currentServer
+                  ? `${currentServer.ipv4[0] || currentServer.ipv6[0] || ''}${currentPingText ? ` · ${currentPingText}` : ''}`
+                  : 'не выбран'}
+            </p>
+            <p className="text-white">Авто-обновление · {settings.autoUpdate ? 'вкл' : 'выкл'}</p>
+            <p className="text-white">Сторож · {settings.watchdog ? 'вкл' : 'выкл'}</p>
           </div>
-          <div className="flex items-center gap-4">
-            <Link to="/docs" className="text-[13px] text-slate-300 hover:text-white">
+          <div className="mt-auto space-y-2 pt-6 text-xs">
+            <Link to="/docs" className="block text-white underline-offset-4 hover:underline">
               Документация
             </Link>
-            <p className="text-[13px] text-slate-300">Windows 10 · 8 ГБ · Intel HD 4400</p>
+            <Link to="/start" className="block text-white underline-offset-4 hover:underline">
+              Быстрый старт
+            </Link>
+            <p className="text-white">{initData?.version ? `Версия ${initData.version}` : ''}</p>
           </div>
-        </header>
+        </aside>
 
-        <GlassTabs
-          aria-label="Разделы"
-          size="lg"
-          options={TABS.map((item) => ({ value: item.value, label: item.label }))}
-          value={tab}
-          onValueChange={(value) => setTab(value as Tab)}
-        />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex flex-wrap items-center gap-2 border-b border-white/10 bg-white/5 p-4 backdrop-blur-xl md:hidden">
+            <Logo />
+            <nav className="mt-2 flex w-full flex-wrap gap-1.5" aria-label="Разделы">
+              {NAV.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  aria-current={tab === item.id ? 'page' : undefined}
+                  className={`rounded-2xl px-3 py-2 text-xs ${
+                    tab === item.id ? 'bg-white/20 font-medium text-white' : 'text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+          </div>
 
-        {tab === 'launch' ? (
-          <LaunchPanel
-            profile={profile}
-            setProfile={setProfile}
-            autoUpdate={autoUpdate}
-            setAutoUpdate={setAutoUpdate}
-            watchdog={watchdog}
-            setWatchdog={setWatchdog}
-          />
-        ) : null}
+          <main className="flex-1 p-4 md:p-8">
+            {!desktop && (
+              <div className="mb-5 rounded-2xl border border-amber-400/40 bg-amber-500/15 px-4 py-3 text-sm text-white">
+                Веб-предпросмотр: интерфейс настоящий, а запуск Roblox и смена DNS работают только в
+                приложении RBXHelper.exe на Windows. Пинг здесь демонстрационный.
+              </div>
+            )}
 
-        {tab === 'dns' ? (
-          <DnsPanel
-            server={server}
-            setServer={setServer}
-            hosts={hosts}
-            setHosts={setHosts}
-            russiaOnly={russiaOnly}
-            setRussiaOnly={setRussiaOnly}
-          />
-        ) : null}
+            {!booted && (
+              <div className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white">
+                Загрузка данных о компьютере...
+              </div>
+            )}
 
-        {tab === 'log' ? <LogPanel /> : null}
+            {tab === 'dns' && (
+              <section aria-label="DNS для Roblox">
+                <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs uppercase tracking-widest text-white">DNS для Roblox</p>
+                    <h1 className="mt-1 text-2xl font-semibold">Выберите сервер</h1>
+                    <p className="mt-2 text-sm text-white">
+                      Пинг проверяется перед применением — мёртвый адрес не выберется. Серверов в
+                      каталоге: {servers.length}.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Фильтр серверов">
+                      {(
+                        [
+                          ['all', 'Все'],
+                          ['russia', 'РФ'],
+                          ['recommended', 'Проверенные'],
+                        ] as [DnsFilter, string][]
+                      ).map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setFilter(id)}
+                          aria-pressed={filter === id}
+                          className={`rounded-full border px-3 py-1.5 text-xs transition ${
+                            filter === id
+                              ? 'border-white/60 bg-white/20 font-medium text-white'
+                              : 'border-white/15 bg-white/5 text-white hover:bg-white/10'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <GlassButton size="sm" onClick={() => void checkVisiblePings()} disabled={checkingAll}>
+                      {checkingAll ? 'Проверяю...' : 'Проверить пинг'}
+                    </GlassButton>
+                  </div>
+                </div>
 
-        <footer className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-slate-400">
-          <span>Интерфейс на Liquid Glass · данные пока демонстрационные</span>
-          <span>Следующий шаг: подключение к Python-бэкенду RBX Helper</span>
-        </footer>
-      </main>
-    </div>
+                <div className="mb-5 flex flex-wrap items-center gap-3">
+                  <label className="flex min-w-[220px] flex-1 items-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm">
+                    <span className="sr-only">Поиск сервера</span>
+                    <input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Поиск по названию или IP..."
+                      className="w-full bg-transparent text-sm text-white outline-none placeholder:text-white/60"
+                    />
+                  </label>
+                  <label className="flex flex-wrap items-center gap-2 text-xs text-white">
+                    <FieldLabel>Адаптер</FieldLabel>
+                    <select
+                      value={settings.adapter}
+                      onChange={(e) => {
+                        const adapterName = e.target.value
+                        savePatch({ adapter: adapterName })
+                        void refreshCurrentDns(adapterName)
+                      }}
+                      className="rounded-xl border border-white/15 bg-[#111827] px-3 py-2 text-sm text-white outline-none"
+                    >
+                      {adapters.length === 0 && <option value="">не найден</option>}
+                      {adapters.map((a) => (
+                        <option key={a.name} value={a.name}>
+                          {a.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                {visibleServers.length === 0 ? (
+                  <GlassCard className="p-6 text-sm text-white">
+                    Ничего не найдено. Измените фильтр или строку поиска.
+                  </GlassCard>
+                ) : (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    {visibleServers.map((srv) => {
+                      const ping = pings[srv.id]
+                      const selected = srv.id === selectedServerId
+                      const pingResult = ping && ping !== 'checking' ? ping : null
+                      const pingText =
+                        ping === 'checking'
+                          ? '...'
+                          : pingResult
+                            ? pingResult.ok
+                              ? `${pingResult.pingMs} мс`
+                              : 'нет ответа'
+                            : '—'
+                      const barWidth =
+                        pingResult && pingResult.ok ? Math.max(8, Math.min(100, 100 - pingResult.pingMs)) : 0
+                      return (
+                        <div
+                          key={srv.id}
+                          role="button"
+                          tabIndex={0}
+                          aria-pressed={selected}
+                          aria-label={`${srv.name} ${srv.ipv4[0] || srv.ipv6[0] || ''} ${pingText}`}
+                          onClick={() => selectServer(srv)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault()
+                              selectServer(srv)
+                            }
+                          }}
+                          className="cursor-pointer rounded-[28px] outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                        >
+                          <GlassCard
+                            className={`p-5 transition ${selected ? 'ring-2 ring-white/60' : 'hover:ring-1 hover:ring-white/30'}`}
+                            tint={selected ? 0.9 : 0.78}
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="truncate text-base font-medium text-white">{srv.name}</p>
+                                <p className="mt-1 font-mono text-sm text-white">
+                                  {srv.ipv4.length ? srv.ipv4.join(' · ') : srv.ipv6.join(' · ')}
+                                </p>
+                              </div>
+                              <span className="shrink-0 text-xl font-semibold text-white">{pingText}</span>
+                            </div>
+                            <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                              <div
+                                className="h-full rounded-full bg-emerald-400 transition-all"
+                                style={{ width: `${barWidth}%` }}
+                              />
+                            </div>
+                            <div className="mt-2 flex items-center justify-between gap-2 text-xs text-white">
+                              <span>
+                                {srv.category === 'russia'
+                                  ? 'Для России'
+                                  : srv.category === 'general'
+                                    ? 'Общий'
+                                    : srv.category === 'family'
+                                      ? 'Семейный'
+                                      : srv.category === 'no-ads'
+                                        ? 'Без рекламы'
+                                        : srv.category === 'low-latency'
+                                          ? 'Быстрый'
+                                          : srv.category === 'privacy'
+                                            ? 'Приватный'
+                                            : 'IPv6'}
+                              </span>
+                              <span>{selected ? 'выбран' : 'нажмите, чтобы выбрать'}</span>
+                            </div>
+                          </GlassCard>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+
+                <div className="mt-6 flex flex-wrap items-center gap-3">
+                  <GlassButton
+                    material="tinted"
+                    className="bg-emerald-500 text-white"
+                    size="lg"
+                    onClick={() => void applySelectedDns()}
+                    disabled={busy === 'apply'}
+                  >
+                    {busy === 'apply' ? 'Применяю...' : 'Применить DNS'}
+                  </GlassButton>
+                  <GlassButton size="lg" onClick={() => void resetSelectedDns()} disabled={busy === 'reset'}>
+                    {busy === 'reset' ? 'Сбрасываю...' : 'Сбросить на автоматический'}
+                  </GlassButton>
+                  <span className="text-xs text-white">
+                    {selectedServer
+                      ? `Выбран: ${selectedServer.name} · ${selectedServer.ipv4[0] || selectedServer.ipv6[0] || ''}`
+                      : 'Сервер не выбран'}
+                  </span>
+                </div>
+              </section>
+            )}
+
+            {tab === 'launch' && (
+              <section aria-label="Запуск Roblox">
+                <div className="mb-6">
+                  <p className="text-xs uppercase tracking-widest text-white">Запуск</p>
+                  <h1 className="mt-1 text-2xl font-semibold">Запуск Roblox</h1>
+                  <p className="mt-2 text-sm text-white">
+                    Профиль графики под ваш ПК, авто-обновление, лог ошибок и сторож процессов.
+                  </p>
+                </div>
+
+                {booted && !install && (
+                  <GlassCard className="mb-5 border border-amber-400/40 p-5" tint={0.85}>
+                    <p className="text-base font-medium text-white">Roblox не найден на этом компьютере</p>
+                    <p className="mt-1 text-sm text-white">
+                      Стандартные папки Roblox пусты. Скачайте установщик — после установки вернитесь и
+                      нажмите «Запустить Roblox».
+                    </p>
+                    <div className="mt-4 flex flex-wrap gap-3">
+                      <GlassButton
+                        material="tinted"
+                        className="bg-emerald-500 text-white"
+                        onClick={() => void downloadRoblox()}
+                        disabled={busy === 'download'}
+                      >
+                        {busy === 'download' ? 'Скачиваю...' : 'Скачать Roblox'}
+                      </GlassButton>
+                      <GlassButton size="sm" onClick={() => openExternal(ROBLOX_DOWNLOAD_URL)}>
+                        Открыть ссылку на скачивание
+                      </GlassButton>
+                    </div>
+                    {downloadUrl && (
+                      <p className="mt-3 break-all font-mono text-xs text-white">{downloadUrl}</p>
+                    )}
+                  </GlassCard>
+                )}
+
+                {booted && install && (
+                  <GlassCard className="mb-5 p-5" tint={0.82}>
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <p className="text-sm font-medium text-white">Roblox найден</p>
+                        <p className="mt-1 break-all font-mono text-xs text-white">{install.playerPath}</p>
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <GlassButton size="sm" onClick={() => void checkUpdate()} disabled={busy === 'check'}>
+                          {busy === 'check' ? 'Проверяю...' : 'Проверить обновление'}
+                        </GlassButton>
+                        <GlassButton size="sm" onClick={() => void updateRoblox()} disabled={busy === 'update'}>
+                          {busy === 'update' ? 'Обновляю...' : 'Обновить'}
+                        </GlassButton>
+                      </div>
+                    </div>
+                    {updateNote && <p className="mt-3 text-xs text-white">{updateNote}</p>}
+                  </GlassCard>
+                )}
+
+                <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+                  <GlassCard className="p-5 xl:col-span-2" tint={0.8}>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h2 className="text-base font-medium text-white">Профиль FastFlags</h2>
+                      {pc?.isOldPc && <GlassBadge>Слабый ПК</GlassBadge>}
+                    </div>
+                    <div className="mt-4 space-y-2">
+                      {PROFILES.map((p) => {
+                        const active = settings.profile === p.id
+                        return (
+                          <button
+                            key={p.id}
+                            type="button"
+                            onClick={() => savePatch({ profile: p.id })}
+                            aria-pressed={active}
+                            className={`flex w-full flex-wrap items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-left transition ${
+                              active
+                                ? 'border-white/60 bg-white/20'
+                                : 'border-white/10 bg-white/5 hover:bg-white/10'
+                            }`}
+                          >
+                            <span className="text-sm font-medium text-white">{p.name}</span>
+                            <span className="text-xs text-white">{p.note}</span>
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    <div className="mt-5 space-y-3">
+                      <Switch
+                        checked={settings.autoUpdate}
+                        onChange={(value) => savePatch({ autoUpdate: value })}
+                        label="Авто-обновление Roblox"
+                        description="Проверять версию при запуске и предлагать обновление"
+                      />
+                      <Switch
+                        checked={settings.watchdog}
+                        onChange={(value) => savePatch({ watchdog: value })}
+                        label="Сторож процессов"
+                        description="Когда окно Roblox закрыто — закрывать оставшиеся фоновые процессы"
+                      />
+                    </div>
+
+                    <label className="mt-5 block">
+                      <FieldLabel>Ссылка на игру (необязательно)</FieldLabel>
+                      <input
+                        value={placeUrl}
+                        onChange={(e) => setPlaceUrl(e.target.value)}
+                        placeholder="https://www.roblox.com/games/..."
+                        className="mt-2 w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white outline-none placeholder:text-white/60"
+                      />
+                    </label>
+
+                    <div className="mt-5 flex flex-wrap gap-3">
+                      <GlassButton
+                        material="tinted"
+                        className="bg-emerald-500 text-white"
+                        size="lg"
+                        onClick={() => void launchRoblox()}
+                        disabled={busy === 'launch'}
+                      >
+                        {busy === 'launch' ? 'Запускаю...' : 'Запустить Roblox'}
+                      </GlassButton>
+                      <GlassButton size="lg" onClick={() => void updateRoblox()} disabled={busy === 'update'}>
+                        Обновить
+                      </GlassButton>
+                      <GlassButton size="lg" onClick={() => void downloadRoblox()} disabled={busy === 'download'}>
+                        Скачать Roblox
+                      </GlassButton>
+                    </div>
+                  </GlassCard>
+
+                  <div className="space-y-4">
+                    <GlassCard className="p-5" tint={0.78}>
+                      <h2 className="text-base font-medium text-white">Ваш компьютер</h2>
+                      <div className="mt-3 space-y-2 text-sm">
+                        <div className="flex justify-between gap-3">
+                          <span className="text-white">Система</span>
+                          <span className="text-right text-white">
+                            {pc ? `${pc.osName} ${pc.osRelease}` : '—'}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-white">Процессор</span>
+                          <span className="max-w-[60%] truncate text-right text-white">
+                            {pc?.cpuName || '—'}
+                          </span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-white">Ядра</span>
+                          <span className="text-white">{pc?.cores ?? '—'}</span>
+                        </div>
+                        <div className="flex justify-between gap-3">
+                          <span className="text-white">Память</span>
+                          <span className="text-white">{pc?.ramGb ? `${pc.ramGb} ГБ` : '—'}</span>
+                        </div>
+                      </div>
+                      {pc?.details?.map((d) => (
+                        <p key={d} className="mt-2 text-xs text-white">
+                          {d}
+                        </p>
+                      ))}
+                    </GlassCard>
+
+                    <GlassCard className="p-5" tint={0.78}>
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="text-base font-medium text-white">Последние записи лога</h2>
+                        <GlassButton size="sm" onClick={() => setTab('log')}>
+                          Весь лог
+                        </GlassButton>
+                      </div>
+                      <div className="mt-3 max-h-48 space-y-1.5 overflow-auto pr-1">
+                        {log.length === 0 ? (
+                          <p className="text-xs text-white">Записей пока нет.</p>
+                        ) : (
+                          log.slice(-6).map((line, i) => <LogRow key={i} line={line} />)
+                        )}
+                      </div>
+                    </GlassCard>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {tab === 'log' && (
+              <section aria-label="Лог">
+                <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="text-xs uppercase tracking-widest text-white">Лог</p>
+                    <h1 className="mt-1 text-2xl font-semibold">Лог запуска и ошибок</h1>
+                    <p className="mt-2 break-all font-mono text-xs text-white">
+                      {initData?.logFile || 'Файл лога создаётся при первой записи (в веб-предпросмотре не сохраняется)'}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <GlassButton size="sm" onClick={() => void bridge.openLogsFolder()}>
+                      Открыть папку логов
+                    </GlassButton>
+                    <GlassButton size="sm" onClick={() => void killBackground()} disabled={busy === 'watchdog'}>
+                      {busy === 'watchdog' ? 'Закрываю...' : 'Закрыть фоновые процессы'}
+                    </GlassButton>
+                  </div>
+                </div>
+                <GlassCard className="p-5" tint={0.82}>
+                  {log.length === 0 ? (
+                    <p className="text-sm text-white">
+                      Лог пуст. Нажмите «Запустить Roblox» или «Проверить пинг» — все шаги и ошибки
+                      появятся здесь.
+                    </p>
+                  ) : (
+                    <div className="max-h-[60vh] space-y-2 overflow-auto pr-1">
+                      {log.map((line, i) => (
+                        <LogRow key={i} line={line} />
+                      ))}
+                      <div ref={logEndRef} />
+                    </div>
+                  )}
+                </GlassCard>
+              </section>
+            )}
+
+            {tab === 'settings' && (
+              <section aria-label="Настройки">
+                <div className="mb-6">
+                  <p className="text-xs uppercase tracking-widest text-white">Настройки</p>
+                  <h1 className="mt-1 text-2xl font-semibold">Настройки</h1>
+                  <p className="mt-2 text-sm text-white">
+                    Сеть, DNS, hosts и поведение приложения. Всё сохраняется автоматически.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <GlassCard className="p-5" tint={0.8}>
+                    <h2 className="text-base font-medium text-white">Сеть и DNS</h2>
+                    <label className="mt-4 block">
+                      <FieldLabel>Сетевой адаптер</FieldLabel>
+                      <select
+                        value={settings.adapter}
+                        onChange={(e) => {
+                          const adapterName = e.target.value
+                          savePatch({ adapter: adapterName })
+                          void refreshCurrentDns(adapterName)
+                        }}
+                        className="mt-2 w-full rounded-2xl border border-white/15 bg-[#111827] px-3 py-2.5 text-sm text-white outline-none"
+                      >
+                        {adapters.length === 0 && <option value="">не найден</option>}
+                        {adapters.map((a) => (
+                          <option key={a.name} value={a.name}>
+                            {a.name} — {a.description}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <div className="mt-4">
+                      <Switch
+                        checked={settings.hosts}
+                        onChange={(value) => savePatch({ hosts: value })}
+                        label="Закреплять Roblox-домены в hosts"
+                        description="При применении DNS прописывает домены Roblox в hosts (нужны права администратора)"
+                      />
+                    </div>
+                    <div className="mt-4 flex flex-wrap items-center gap-3">
+                      <GlassButton size="sm" onClick={() => void clearHosts()} disabled={busy === 'hosts'}>
+                        {busy === 'hosts' ? 'Очищаю...' : 'Очистить hosts'}
+                      </GlassButton>
+                      <span className="text-xs text-white">
+                        Блок в hosts: {hostsPinned ? 'есть' : 'нет'}
+                      </span>
+                    </div>
+                    <p className="mt-4 text-xs text-white">
+                      Текущий DNS: {currentDns.length ? currentDns.join(', ') : 'не определён'}
+                    </p>
+                  </GlassCard>
+
+                  <GlassCard className="p-5" tint={0.8}>
+                    <h2 className="text-base font-medium text-white">Запуск и обновление</h2>
+                    <div className="mt-4 space-y-3">
+                      <Switch
+                        checked={settings.autoUpdate}
+                        onChange={(value) => savePatch({ autoUpdate: value })}
+                        label="Авто-обновление Roblox"
+                        description="При запуске проверять версию и запускать установщик обновления"
+                      />
+                      <Switch
+                        checked={settings.watchdog}
+                        onChange={(value) => savePatch({ watchdog: value })}
+                        label="Сторож процессов"
+                        description="Закрывать фоновые процессы Roblox, когда окно игры уже закрыто"
+                      />
+                    </div>
+                    <div className="mt-4 flex flex-wrap gap-3">
+                      <GlassButton
+                        size="sm"
+                        onClick={() => void bridge.watchdogStop()}
+                        disabled={busy === 'watchdog'}
+                      >
+                        Остановить сторож
+                      </GlassButton>
+                      <GlassButton size="sm" onClick={() => void killBackground()} disabled={busy === 'watchdog'}>
+                        Закрыть фоновые процессы сейчас
+                      </GlassButton>
+                    </div>
+                  </GlassCard>
+
+                  <GlassCard className="p-5 lg:col-span-2" tint={0.8}>
+                    <h2 className="text-base font-medium text-white">О программе</h2>
+                    <p className="mt-2 text-sm text-white">
+                      RBX Helper {initData?.version || ''} — приложение для запуска Roblox на старых и
+                      новых ПК, настройки DNS и быстрого восстановления после сбоев. Работает без
+                      Python: интерфейс и логика собраны на Electron (Node.js).
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-4 text-sm">
+                      <Link to="/docs" className="text-white underline underline-offset-4">
+                        Документация
+                      </Link>
+                      <Link to="/start" className="text-white underline underline-offset-4">
+                        Быстрый старт
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => openExternal('https://github.com/gdkillert8s0e-design/rbx-helper/releases/latest')}
+                        className="text-white underline underline-offset-4"
+                      >
+                        Скачать обновление
+                      </button>
+                    </div>
+                  </GlassCard>
+                </div>
+              </section>
+            )}
+
+            {status && (
+              <div
+                role="status"
+                className={`mt-5 rounded-2xl border px-4 py-3 text-sm text-white ${
+                  status.tone === 'ok'
+                    ? 'border-emerald-400/50 bg-emerald-500/15'
+                    : status.tone === 'warn'
+                      ? 'border-amber-400/50 bg-amber-500/15'
+                      : 'border-rose-400/50 bg-rose-500/15'
+                }`}
+              >
+                {status.text}
+              </div>
+            )}
+          </main>
+        </div>
+      </div>
+    </Bg>
   )
 }

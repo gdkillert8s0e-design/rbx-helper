@@ -2,7 +2,8 @@ import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  base: mode === 'electron' ? './' : '/',
   plugins: [react(), tailwindcss()],
   build: {
     rollupOptions: {
@@ -15,4 +16,4 @@ export default defineConfig({
   },
   server: { host: true, allowedHosts: true },
   preview: { host: true, allowedHosts: true },
-})
+}))

@@ -94,7 +94,7 @@ export default function DocsPage() {
             <dl className="flex flex-col gap-3">
               {section.items.map((item) => (
                 <div key={item.term}>
-                  <dt className="text-[14px] text-slate-100">{item.term}</dt>
+                  <dt className="text-[14px] text-white">{item.term}</dt>
                   <dd className="mt-0.5 text-[13px] leading-6 text-white">{item.text}</dd>
                 </div>
               ))}
@@ -106,21 +106,21 @@ export default function DocsPage() {
           <h2 className="mb-3 text-[16px] font-medium text-white">Где что лежит</h2>
           <dl className="flex flex-col gap-3">
             <div>
-              <dt className="text-[14px] text-slate-100">Оконная версия</dt>
+              <dt className="text-[14px] text-white">Приложение RBX Helper</dt>
               <dd className="mt-0.5 text-[13px] leading-6 text-white">
-                Python-приложение в папке rbx_helper: запуск «Запуск RBX Helper.bat», сборка EXE —
-                «Сборка EXE.bat».
+                Настольное приложение на Electron (Node.js) и React — без Python. Готовый файл
+                RBXHelper.exe лежит в папке bin, в GitHub Releases и собирается в GitHub Actions.
               </dd>
             </div>
             <div>
-              <dt className="text-[14px] text-slate-100">Этот интерфейс</dt>
+              <dt className="text-[14px] text-white">Интерфейс</dt>
               <dd className="mt-0.5 text-[13px] leading-6 text-white">
-                Папка ui на React 19, Tailwind 4 и компонентах liquid-glass. Данные пока
-                демонстрационные, подключение к Python-ядру — следующий шаг.
+                Папка ui: React 19, Tailwind 4 и компоненты liquid-glass. Интерфейс сделан по
+                мотивам варианта 12 — сайдбар и карточки DNS с полосой пинга.
               </dd>
             </div>
             <div>
-              <dt className="text-[14px] text-slate-100">Логи</dt>
+              <dt className="text-[14px] text-white">Логи</dt>
               <dd className="mt-0.5 text-[13px] leading-6 text-white">
                 %APPDATA%\RBXHelper\logs — журнал запусков и отдельные файлы с трассировкой ошибок.
               </dd>
@@ -128,7 +128,7 @@ export default function DocsPage() {
           </dl>
         </GlassCard>
 
-        <footer className="text-[12px] text-slate-400">
+        <footer className="text-[12px] text-white">
           Интерфейс на Liquid Glass · MIT
         </footer>
       </main>

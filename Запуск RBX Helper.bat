@@ -1,7 +1,14 @@
-REM RBX Helper: запуск графической версии (Windows)
-REM Требуется Python 3.10+ из python.org (при установке отметьте "Add to PATH")
+REM RBX Helper: запуск готового приложения (Windows)
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
-python -m rbx_helper
-if errorlevel 1 pause
+if exist "bin\RBXHelper.exe" (
+  start "" "bin\RBXHelper.exe"
+  exit /b 0
+)
+if exist "ui\release\RBXHelper.exe" (
+  start "" "ui\release\RBXHelper.exe"
+  exit /b 0
+)
+echo EXE не найден. Соберите его через «Сборка EXE.bat» или скачайте из GitHub Releases.
+pause
