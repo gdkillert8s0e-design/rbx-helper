@@ -488,9 +488,9 @@ function V10() {
   return (
     <Bg>
       <div className="mx-auto max-w-[1120px] px-8 py-7">
-        <div className="mb-4 flex items-center justify-between">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <Logo small />
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <GlassButton size="sm">Обновить</GlassButton>
             <GlassButton size="sm">DNS</GlassButton>
             <GlassButton material="tinted" size="sm" className="bg-emerald-500 text-white">Запустить Roblox</GlassButton>
