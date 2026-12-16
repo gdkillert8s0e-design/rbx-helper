@@ -519,10 +519,256 @@ function V10() {
   )
 }
 
-const VARIANTS = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10]
+function Sidebar({ active = 'DNS' }: { active?: string }) {
+  const items = ['Запуск', 'DNS', 'Лог', 'Настройки']
+  return (
+    <aside className="hidden w-[220px] shrink-0 border-r border-white/10 bg-white/5 p-5 backdrop-blur-xl md:block">
+      <Logo small />
+      <nav className="mt-7 space-y-1.5">
+        {items.map((it) => (
+          <div key={it} className={`rounded-2xl px-4 py-2.5 text-sm ${it === active ? 'bg-white/20 font-medium' : 'text-slate-200'}`}>{it}</div>
+        ))}
+      </nav>
+      <div className="mt-7 space-y-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-xs">
+        <p className="text-slate-200">Текущий DNS</p>
+        <p className="text-sm font-medium">1.1.1.1 · 12 мс</p>
+        <p className="text-slate-200">Только РФ · выкл</p>
+      </div>
+    </aside>
+  )
+}
+
+/* 11. Сайдбар + плитки DNS 3x2 (V2 + V9) */
+function V11() {
+  return (
+    <Bg>
+      <div className="flex min-h-dvh">
+        <Sidebar />
+        <main className="flex-1 p-4 md:p-8">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-xs uppercase tracking-widest text-slate-200">DNS для Roblox</p>
+              <h1 className="mt-1 text-2xl font-semibold">Выберите сервер</h1>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <GlassBadge>только РФ</GlassBadge>
+              <GlassButton size="sm">Проверить пинг</GlassButton>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {DNS.map((d, i) => (
+              <GlassCard key={d.ip} className={`p-5 ${i === 0 ? 'ring-2 ring-white/50' : ''}`} tint={i === 0 ? 0.9 : 0.78}>
+                <div className="flex items-center justify-between">
+                  <span className="text-base font-medium">{d.name}</span>
+                  <span className="text-sm text-emerald-300">{d.ms}</span>
+                </div>
+                <p className="mt-3 font-mono text-lg">{d.ip}</p>
+                <p className="mt-1 text-xs text-white">{i === 0 ? 'выбран' : 'нажмите, чтобы выбрать'}</p>
+              </GlassCard>
+            ))}
+          </div>
+          <div className="mt-6 flex gap-3">
+            <GlassButton material="tinted" size="lg" className="bg-sky-500 text-white">Применить DNS</GlassButton>
+            <GlassButton size="lg">Сбросить на автоматический</GlassButton>
+          </div>
+        </main>
+      </div>
+    </Bg>
+  )
+}
+
+/* 12. Сайдбар + крупные карточки DNS с полосой пинга */
+function V12() {
+  return (
+    <Bg>
+      <div className="flex min-h-dvh">
+        <Sidebar />
+        <main className="flex-1 p-8">
+          <h1 className="text-2xl font-semibold">DNS для Roblox</h1>
+          <p className="mt-1 text-sm text-slate-200">Пинг проверяется перед применением — мёртвый адрес не выберется.</p>
+          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+            {DNS.map((d, i) => (
+              <GlassCard key={d.ip} className={`p-5 ${i === 0 ? 'ring-2 ring-white/50' : ''}`} tint={i === 0 ? 0.9 : 0.78}>
+                <div className="flex items-start justify-between">
+                  <div>
+                    <p className="text-lg font-medium">{d.name}</p>
+                    <p className="mt-1 font-mono text-sm text-slate-200">{d.ip}</p>
+                  </div>
+                  <span className="text-2xl font-semibold text-emerald-300">{d.ms}</span>
+                </div>
+                <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full rounded-full bg-emerald-400" style={{ width: `${100 - i * 14}%` }} />
+                </div>
+              </GlassCard>
+            ))}
+          </div>
+          <div className="mt-6 flex gap-3">
+            <GlassButton material="tinted" size="lg" className="bg-sky-500 text-white">Применить DNS</GlassButton>
+            <GlassButton size="lg">Проверить пинг</GlassButton>
+          </div>
+        </main>
+      </div>
+    </Bg>
+  )
+}
+
+/* 13. Сайдбар + список слева и панель выбранного сервера справа */
+function V13() {
+  return (
+    <Bg>
+      <div className="flex min-h-dvh">
+        <Sidebar />
+        <main className="flex flex-1 flex-col gap-5 p-4 md:p-8 lg:flex-row">
+          <div className="flex-1">
+            <h1 className="mb-4 text-2xl font-semibold">DNS для Roblox</h1>
+            <div className="space-y-2">
+              {DNS.map((d, i) => (
+                <div key={d.ip} className={`flex items-center justify-between rounded-2xl border px-4 py-3 ${i === 0 ? 'border-white/50 bg-white/20' : 'border-white/10 bg-white/5'}`}>
+                  <span className="text-sm font-medium">{d.name}</span>
+                  <span className="font-mono text-xs text-slate-200">{d.ip}</span>
+                  <span className="text-sm text-emerald-300">{d.ms}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <GlassCard className="w-full shrink-0 p-6 lg:w-[300px]" tint={0.86}>
+            <GlassBadge>выбран</GlassBadge>
+            <h2 className="mt-4 text-2xl font-semibold">Cloudflare</h2>
+            <p className="mt-1 font-mono text-sm text-slate-200">1.1.1.1</p>
+            <div className="mt-5 space-y-2 text-sm">
+              <div className="flex justify-between"><span className="text-slate-300">Пинг</span><span className="text-emerald-300">12 мс</span></div>
+              <div className="flex justify-between"><span className="text-slate-300">DNS-over-HTTPS</span><span>да</span></div>
+              <div className="flex justify-between"><span className="text-slate-300">Работает в РФ</span><span>да</span></div>
+            </div>
+            <div className="mt-6 space-y-2">
+              <GlassButton material="tinted" className="w-full bg-sky-500 text-white">Применить DNS</GlassButton>
+              <GlassButton className="w-full">Сбросить</GlassButton>
+            </div>
+          </GlassCard>
+        </main>
+      </div>
+    </Bg>
+  )
+}
+
+/* 14. Сайдбар + таблица DNS с фильтрами */
+function V14() {
+  return (
+    <Bg>
+      <div className="flex min-h-dvh">
+        <Sidebar />
+        <main className="flex-1 p-8">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-2xl font-semibold">DNS для Roblox</h1>
+            <div className="flex flex-wrap gap-2">
+              {['Все', 'РФ', 'Проверенные'].map((c, i) => (
+                <span key={c} className={`rounded-full border px-3 py-1 text-xs ${i === 1 ? 'border-white/60 bg-white/25' : 'border-white/15 bg-white/5'}`}>{c}</span>
+              ))}
+            </div>
+          </div>
+          <GlassCard className="overflow-x-auto p-5" tint={0.84}>
+            <div className="mb-3 grid grid-cols-[1.2fr_1.2fr_0.6fr_0.5fr] px-3 text-xs uppercase tracking-wider text-slate-300">
+              <span>Сервер</span><span>IP</span><span>Пинг</span><span></span>
+            </div>
+            <div className="space-y-1.5">
+              {DNS.map((d, i) => (
+                <div key={d.ip} className={`grid grid-cols-[1.2fr_1.2fr_0.6fr_0.5fr] items-center rounded-xl px-3 py-2.5 text-sm ${i === 0 ? 'bg-white/20' : 'bg-white/5'}`}>
+                  <span className="font-medium">{d.name}</span>
+                  <span className="font-mono text-xs text-slate-200">{d.ip}</span>
+                  <span className="text-emerald-300">{d.ms}</span>
+                  <span className={`text-right text-xs ${i === 0 ? 'text-emerald-300' : 'text-slate-300'}`}>{i === 0 ? 'активен' : 'выбрать'}</span>
+                </div>
+              ))}
+            </div>
+          </GlassCard>
+          <div className="mt-5 flex gap-3">
+            <GlassButton material="tinted" size="lg" className="bg-sky-500 text-white">Применить DNS</GlassButton>
+            <GlassButton size="lg">Проверить пинг</GlassButton>
+          </div>
+        </main>
+      </div>
+    </Bg>
+  )
+}
+
+/* 15. Сайдбар + компактная сетка 2x3 с радиовыбором и сводкой сверху */
+function V15() {
+  return (
+    <Bg>
+      <div className="flex min-h-dvh">
+        <Sidebar />
+        <main className="flex-1 p-8">
+          <h1 className="text-2xl font-semibold">DNS для Roblox</h1>
+          <GlassCard className="mt-5 flex flex-wrap items-center justify-between gap-3 p-4" tint={0.82}>
+            <div>
+              <p className="text-xs text-slate-200">Сейчас используется</p>
+              <p className="text-lg font-medium">Cloudflare · 1.1.1.1 · 12 мс</p>
+            </div>
+            <GlassButton material="tinted" className="bg-sky-500 text-white">Применить</GlassButton>
+          </GlassCard>
+          <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {DNS.map((d, i) => (
+              <div key={d.ip} className={`flex items-center gap-3 rounded-2xl border p-4 ${i === 0 ? 'border-white/60 bg-white/20' : 'border-white/10 bg-white/5'}`}>
+                <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ${i === 0 ? 'border-white bg-white' : 'border-white/40'}`}>
+                  {i === 0 ? <span className="h-2 w-2 rounded-full bg-sky-500" /> : null}
+                </span>
+                <div className="flex-1">
+                  <p className="text-sm font-medium">{d.name}</p>
+                  <p className="font-mono text-xs text-slate-200">{d.ip}</p>
+                </div>
+                <span className="text-sm text-emerald-300">{d.ms}</span>
+              </div>
+            ))}
+          </div>
+        </main>
+      </div>
+    </Bg>
+  )
+}
+
+/* 16. Сайдбар + большой выбранный сервер слева и альтернативы справа */
+function V16() {
+  return (
+    <Bg>
+      <div className="flex min-h-dvh">
+        <Sidebar />
+        <main className="flex flex-1 flex-col gap-5 p-4 md:p-8 lg:flex-row">
+          <GlassCard className="flex w-full shrink-0 flex-col justify-between p-6 lg:w-[360px]" tint={0.88}>
+            <div>
+              <GlassBadge>активный DNS</GlassBadge>
+              <h2 className="mt-4 text-3xl font-semibold">Cloudflare</h2>
+              <p className="mt-2 font-mono text-xl text-slate-200">1.1.1.1</p>
+              <p className="mt-4 text-sm text-white">Пинг 12 мс · работает в РФ · защита от слежки</p>
+            </div>
+            <div className="space-y-2">
+              <GlassButton material="tinted" size="lg" className="w-full bg-sky-500 text-white">Применить DNS</GlassButton>
+              <GlassButton size="lg" className="w-full">Сбросить на автоматический</GlassButton>
+            </div>
+          </GlassCard>
+          <div className="flex-1">
+            <h1 className="mb-4 text-xl font-semibold">Другие серверы</h1>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {DNS.slice(1).map((d) => (
+                <GlassCard key={d.ip} className="p-4" tint={0.78}>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">{d.name}</span>
+                    <span className="text-xs text-emerald-300">{d.ms}</span>
+                  </div>
+                  <p className="mt-2 font-mono text-xs text-slate-200">{d.ip}</p>
+                </GlassCard>
+              ))}
+            </div>
+          </div>
+        </main>
+      </div>
+    </Bg>
+  )
+}
+
+const VARIANTS = [V1, V2, V3, V4, V5, V6, V7, V8, V9, V10, V11, V12, V13, V14, V15, V16]
 
 export default function VariantsPage() {
   const n = Number(new URLSearchParams(window.location.search).get('v') || '1')
-  const Current = VARIANTS[Math.min(Math.max(n, 1), 10) - 1]
+  const Current = VARIANTS[Math.min(Math.max(n, 1), VARIANTS.length) - 1]
   return <Current />
 }
