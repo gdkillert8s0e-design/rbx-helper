@@ -89,16 +89,23 @@ export default function App() {
   const bridge = useMemo(() => getBridge(), [])
   const desktop = isDesktopBridge()
 
+  const servers = CATALOG_SERVERS
+  const recommendedNames = CATALOG.recommended
+
   const [booted, setBooted] = useState(false)
   const [initData, setInitData] = useState<InitData | null>(null)
   const [tab, setTab] = useState<Tab>('launch')
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [log, setLog] = useState<LogLine[]>([])
-  const [servers, setServers] = useState<DnsServerInfo[]>(CATALOG_SERVERS)
-  const [recommendedNames, setRecommendedNames] = useState<string[]>(CATALOG.recommended)
   const [filter, setFilter] = useState<DnsFilter>('all')
   const [search, setSearch] = useState('')
-  const [selectedServerId, setSelectedServerId] = useState('')
+  const [selectedServerId, setSelectedServerId] = useState(() => {
+    const first =
+      servers.find((s) => s.name === CATALOG.recommended[0]) ||
+      servers.find((s) => s.name.toLowerCase().includes('comss.one game')) ||
+      servers[0]
+    return first ? first.id : ''
+  })
   const [pings, setPings] = useState<Record<string, PingState>>({})
   const [checkingAll, setCheckingAll] = useState(false)
   const [adapters, setAdapters] = useState<{ name: string; description: string }[]>([])
@@ -108,6 +115,7 @@ export default function App() {
   const [placeUrl, setPlaceUrl] = useState('')
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null)
   const [hostsPinned, setHostsPinned] = useState(false)
+  const [activeDnsName, setActiveDnsName] = useState('')
   const [updateNote, setUpdateNote] = useState<string | null>(null)
   const logEndRef = useRef<HTMLDivElement | null>(null)
 
@@ -134,23 +142,31 @@ export default function App() {
         setLog(data.log)
         const merged: Settings = { ...DEFAULT_SETTINGS, ...data.settings }
         setSettings(merged)
-        setAdapters(data.adapters)
         setHostsPinned(data.hostsStatus.pinned)
-        const catalog = await bridge.dnsCatalog()
-        if (!active) return
-        setServers(catalog.servers)
-        setRecommendedNames(catalog.recommended)
-        const firstRecommended =
-          catalog.servers.find((s) => s.name === catalog.recommended[0]) ||
-          catalog.servers.find((s) => s.name.toLowerCase().includes('comss.one game')) ||
-          catalog.servers[0]
-        const selectedId = merged.serverId || (firstRecommended ? firstRecommended.id : '')
-        setSelectedServerId(selectedId)
-        const adapterName = merged.adapter || (data.adapters[0] ? data.adapters[0].name : '')
-        if (!merged.adapter && adapterName) setSettings((prev) => ({ ...prev, adapter: adapterName }))
-        if (adapterName) void refreshCurrentDns(adapterName)
-        const ids = catalog.servers
-          .filter((s) => catalog.recommended.includes(s.name))
+        setActiveDnsName(data.hostsStatus.serverName || '')
+        if (merged.serverId && servers.some((s) => s.id === merged.serverId)) {
+          setSelectedServerId(merged.serverId)
+        } else if (data.hostsStatus.serverId && servers.some((s) => s.id === data.hostsStatus.serverId)) {
+          setSelectedServerId(data.hostsStatus.serverId)
+        }
+        setBooted(true)
+
+        // Медленные части — после отрисовки окна, без блокировки старта.
+        const adaptersPromise = (data.adapters ? Promise.resolve(data.adapters) : bridge.dnsAdapters()).then(
+          (list) => {
+            if (!active) return
+            setAdapters(list)
+            const adapterName = merged.adapter || (list[0] ? list[0].name : '')
+            if (adapterName) {
+              setSettings((prev) => (prev.adapter ? prev : { ...prev, adapter: adapterName }))
+              void refreshCurrentDns(adapterName)
+            }
+          },
+        )
+        void adaptersPromise.catch(() => {})
+
+        const ids = servers
+          .filter((s) => recommendedNames.includes(s.name))
           .slice(0, 6)
           .map((s) => s.id)
         if (ids.length) {
@@ -159,9 +175,12 @@ export default function App() {
             for (const id of ids) next[id] = 'checking'
             return next
           })
-          const results = await bridge.dnsCheckMany({ ids, timeout: 2.0 })
-          if (!active) return
-          setPings((prev) => ({ ...prev, ...results }))
+          bridge
+            .dnsCheckMany({ ids, timeout: 2.0 })
+            .then((results) => {
+              if (active) setPings((prev) => ({ ...prev, ...results }))
+            })
+            .catch(() => {})
         }
       } finally {
         if (active) setBooted(true)
@@ -171,7 +190,7 @@ export default function App() {
       active = false
       unsubscribe()
     }
-  }, [bridge, refreshCurrentDns])
+  }, [bridge, refreshCurrentDns, servers, recommendedNames])
 
   useEffect(() => {
     if (tab === 'log') logEndRef.current?.scrollIntoView({ block: 'end' })
@@ -254,16 +273,16 @@ export default function App() {
       const res = await bridge.dnsApply({
         serverId: selectedServer.id,
         adapter: settings.adapter,
-        hosts: settings.hosts,
       })
       if (res.ok) {
         setStatus({
           tone: 'ok',
-          text: `DNS «${selectedServer.name}» применён на адаптере «${settings.adapter}»${
-            res.pinned ? `, закреплено доменов: ${res.pinned}` : ''
-          }.`,
+          text: `DNS «${selectedServer.name}» применён только для Roblox${
+            res.pinned ? ` (доменов: ${res.pinned})` : ''
+          }, следы старого DNS удалены.`,
         })
         if (res.pinned) setHostsPinned(true)
+        setActiveDnsName(selectedServer.name)
         await refreshCurrentDns(settings.adapter)
       } else {
         setStatus({ tone: 'error', text: res.error || 'Не удалось применить DNS.' })
@@ -273,30 +292,61 @@ export default function App() {
     } finally {
       setBusy(null)
     }
-  }, [bridge, selectedServer, settings.adapter, settings.hosts, refreshCurrentDns])
+  }, [bridge, selectedServer, settings.adapter, refreshCurrentDns])
 
-  const resetSelectedDns = useCallback(async () => {
-    if (!settings.adapter) {
-      setStatus({ tone: 'warn', text: 'Не выбран сетевой адаптер.' })
-      return
-    }
+  const stopAndClearDns = useCallback(async () => {
     setBusy('reset')
     setStatus(null)
     try {
-      const res = await bridge.dnsReset({ adapter: settings.adapter, clearHosts: settings.hosts })
+      const res = await bridge.dnsStopClear({ adapter: settings.adapter || undefined })
       if (res.ok) {
-        setStatus({ tone: 'ok', text: 'DNS сброшен на автоматический.' })
-        if (settings.hosts) setHostsPinned(false)
-        await refreshCurrentDns(settings.adapter)
+        setStatus({
+          tone: 'ok',
+          text: 'DNS остановлен и очищен: записи Roblox удалены из hosts, следы старого DNS стёрты, кэш сброшен.',
+        })
+        setHostsPinned(false)
+        setActiveDnsName('')
+        if (settings.adapter) await refreshCurrentDns(settings.adapter)
       } else {
-        setStatus({ tone: 'error', text: res.error || 'Не удалось сбросить DNS.' })
+        setStatus({ tone: 'error', text: res.error || 'Не удалось очистить DNS.' })
       }
     } catch (exc) {
-      setStatus({ tone: 'error', text: `Ошибка сброса DNS: ${String(exc)}` })
+      setStatus({ tone: 'error', text: `Ошибка очистки DNS: ${String(exc)}` })
     } finally {
       setBusy(null)
     }
-  }, [bridge, settings.adapter, settings.hosts, refreshCurrentDns])
+  }, [bridge, settings.adapter, refreshCurrentDns])
+
+  const pickBestDns = useCallback(async () => {
+    setCheckingAll(true)
+    setStatus({ tone: 'warn', text: 'Ищу самый быстрый DNS-сервер...' })
+    try {
+      const ids = visibleServers.length ? visibleServers.map((s) => s.id) : servers.map((s) => s.id)
+      setPings((prev) => {
+        const next = { ...prev }
+        for (const id of ids) next[id] = 'checking'
+        return next
+      })
+      const results = await bridge.dnsCheckMany({ ids, timeout: 2.0 })
+      setPings((prev) => ({ ...prev, ...results }))
+      const best = Object.values(results)
+        .filter((r) => r.ok)
+        .sort((a, b) => a.pingMs - b.pingMs)[0]
+      if (best) {
+        setSelectedServerId(best.id)
+        savePatch({ serverId: best.id })
+        const bestServer = servers.find((s) => s.id === best.id)
+        setStatus({
+          tone: 'ok',
+          text: `Лучший DNS: ${bestServer ? bestServer.name : best.name || best.id} — ${best.pingMs} мс.`,
+        })
+      } else {
+        setStatus({ tone: 'error', text: 'Ни один сервер не ответил. Проверьте подключение к сети.' })
+      }
+    } finally {
+      setCheckingAll(false)
+    }
+  }, [bridge, visibleServers, servers, savePatch])
 
   const launchRoblox = useCallback(async () => {
     setBusy('launch')
@@ -386,18 +436,39 @@ export default function App() {
     }
   }, [bridge])
 
-  const clearHosts = useCallback(async () => {
-    setBusy('hosts')
+  const copyLog = useCallback(async () => {
+    const text = log.map((line) => `${line.mark} ${line.text}`).join('\n')
+    const res = await bridge.copyText(text)
+    setStatus({
+      tone: res.ok ? 'ok' : 'warn',
+      text: res.ok ? 'Лог скопирован в буфер обмена.' : 'Не удалось скопировать лог.',
+    })
+  }, [bridge, log])
+
+  const resetFastFlags = useCallback(async () => {
+    setBusy('flags')
     try {
-      const res = await bridge.hostsClear()
-      if (res.ok) {
-        setHostsPinned(false)
-        setStatus({ tone: 'ok', text: 'Блок RBX Helper удалён из hosts.' })
-      } else {
-        setStatus({ tone: 'error', text: res.error || 'Не удалось очистить hosts.' })
-      }
+      const res = await bridge.resetFastFlags()
+      setStatus({
+        tone: res.ok ? 'ok' : 'error',
+        text: res.ok ? 'FastFlags Roblox сброшены.' : res.error || 'Не удалось сбросить FastFlags.',
+      })
     } finally {
       setBusy(null)
+    }
+  }, [bridge])
+
+  const openRobloxFolder = useCallback(async () => {
+    const res = await bridge.openRobloxFolder()
+    if (!res.ok) {
+      setStatus({ tone: 'warn', text: res.error || 'Папка Roblox не найдена.' })
+    }
+  }, [bridge])
+
+  const openDnsPictureWindow = useCallback(async () => {
+    const res = await bridge.openDnsTestWindow()
+    if (!res.ok) {
+      setStatus({ tone: 'warn', text: 'Не удалось открыть окно проверки картинкой.' })
     }
   }, [bridge])
 
@@ -439,12 +510,12 @@ export default function App() {
             ))}
           </nav>
           <div className="mt-7 space-y-2 rounded-2xl border border-white/10 bg-white/5 p-3 text-xs">
-            <p className="text-white">Текущий DNS</p>
+            <p className="text-white">DNS для Roblox</p>
             <p className="text-sm font-medium text-white">
-              {currentDns.length
-                ? currentDns.join(', ')
+              {hostsPinned
+                ? `${activeDnsName || (currentServer ? currentServer.name : 'активен')} · включён`
                 : currentServer
-                  ? `${currentServer.ipv4[0] || currentServer.ipv6[0] || ''}${currentPingText ? ` · ${currentPingText}` : ''}`
+                  ? `выбран: ${currentServer.name}${currentPingText ? ` · ${currentPingText}` : ''}`
                   : 'не выбран'}
             </p>
             <p className="text-white">Авто-обновление · {settings.autoUpdate ? 'вкл' : 'выкл'}</p>
@@ -502,7 +573,8 @@ export default function App() {
                     <p className="text-xs uppercase tracking-widest text-white">DNS для Roblox</p>
                     <h1 className="mt-1 text-2xl font-semibold">Выберите сервер</h1>
                     <p className="mt-2 text-sm text-white">
-                      Пинг проверяется перед применением — мёртвый адрес не выберется. Серверов в
+                      DNS применяется только к Roblox: домены Roblox закрепляются в hosts, остальные
+                      сайты не затрагиваются. При смене сервера старые записи удаляются. Серверов в
                       каталоге: {servers.length}.
                     </p>
                   </div>
@@ -532,6 +604,12 @@ export default function App() {
                     </div>
                     <GlassButton size="sm" onClick={() => void checkVisiblePings()} disabled={checkingAll}>
                       {checkingAll ? 'Проверяю...' : 'Проверить пинг'}
+                    </GlassButton>
+                    <GlassButton size="sm" onClick={() => void pickBestDns()} disabled={checkingAll}>
+                      Лучший DNS
+                    </GlassButton>
+                    <GlassButton size="sm" onClick={() => void openDnsPictureWindow()}>
+                      Окно с картинкой
                     </GlassButton>
                   </div>
                 </div>
@@ -655,15 +733,19 @@ export default function App() {
                     onClick={() => void applySelectedDns()}
                     disabled={busy === 'apply'}
                   >
-                    {busy === 'apply' ? 'Применяю...' : 'Применить DNS'}
+                    {busy === 'apply' ? 'Применяю...' : 'Применить DNS для Roblox'}
                   </GlassButton>
-                  <GlassButton size="lg" onClick={() => void resetSelectedDns()} disabled={busy === 'reset'}>
-                    {busy === 'reset' ? 'Сбрасываю...' : 'Сбросить на автоматический'}
+                  <GlassButton size="lg" onClick={() => void stopAndClearDns()} disabled={busy === 'reset'}>
+                    {busy === 'reset' ? 'Очищаю...' : 'Очистить и остановить DNS'}
+                  </GlassButton>
+                  <GlassButton size="lg" onClick={() => void openDnsPictureWindow()}>
+                    Проверить картинкой
                   </GlassButton>
                   <span className="text-xs text-white">
                     {selectedServer
                       ? `Выбран: ${selectedServer.name} · ${selectedServer.ipv4[0] || selectedServer.ipv6[0] || ''}`
                       : 'Сервер не выбран'}
+                    {hostsPinned ? ` · активен для Roblox: ${activeDnsName || 'да'}` : ' · DNS не активен'}
                   </span>
                 </div>
               </section>
@@ -718,6 +800,12 @@ export default function App() {
                         </GlassButton>
                         <GlassButton size="sm" onClick={() => void updateRoblox()} disabled={busy === 'update'}>
                           {busy === 'update' ? 'Обновляю...' : 'Обновить'}
+                        </GlassButton>
+                        <GlassButton size="sm" onClick={() => void openRobloxFolder()}>
+                          Открыть папку Roblox
+                        </GlassButton>
+                        <GlassButton size="sm" onClick={() => void resetFastFlags()} disabled={busy === 'flags'}>
+                          {busy === 'flags' ? 'Сбрасываю...' : 'Сбросить FastFlags'}
                         </GlassButton>
                       </div>
                     </div>
@@ -860,6 +948,9 @@ export default function App() {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
+                    <GlassButton size="sm" onClick={() => void copyLog()}>
+                      Копировать лог
+                    </GlassButton>
                     <GlassButton size="sm" onClick={() => void bridge.openLogsFolder()}>
                       Открыть папку логов
                     </GlassButton>
@@ -918,24 +1009,24 @@ export default function App() {
                         ))}
                       </select>
                     </label>
-                    <div className="mt-4">
-                      <Switch
-                        checked={settings.hosts}
-                        onChange={(value) => savePatch({ hosts: value })}
-                        label="Закреплять Roblox-домены в hosts"
-                        description="При применении DNS прописывает домены Roblox в hosts (нужны права администратора)"
-                      />
-                    </div>
+                    <p className="mt-4 text-xs text-white">
+                      DNS применяется только к Roblox: домены Roblox закрепляются в hosts, остальные
+                      сайты не затрагиваются. При смене сервера старые записи и следы прошлого DNS
+                      удаляются автоматически.
+                    </p>
                     <div className="mt-4 flex flex-wrap items-center gap-3">
-                      <GlassButton size="sm" onClick={() => void clearHosts()} disabled={busy === 'hosts'}>
-                        {busy === 'hosts' ? 'Очищаю...' : 'Очистить hosts'}
+                      <GlassButton size="sm" onClick={() => void stopAndClearDns()} disabled={busy === 'reset'}>
+                        {busy === 'reset' ? 'Очищаю...' : 'Очистить и остановить DNS'}
+                      </GlassButton>
+                      <GlassButton size="sm" onClick={() => void openDnsPictureWindow()}>
+                        Окно проверки картинкой
                       </GlassButton>
                       <span className="text-xs text-white">
-                        Блок в hosts: {hostsPinned ? 'есть' : 'нет'}
+                        DNS для Roblox: {hostsPinned ? `включён (${activeDnsName || 'активен'})` : 'выключен'}
                       </span>
                     </div>
                     <p className="mt-4 text-xs text-white">
-                      Текущий DNS: {currentDns.length ? currentDns.join(', ') : 'не определён'}
+                      Системный DNS адаптера: {currentDns.length ? currentDns.join(', ') : 'не изменялся'}
                     </p>
                   </GlassCard>
 

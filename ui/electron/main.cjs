@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, shell } = require('electron')
+const { app, BrowserWindow, clipboard, ipcMain, shell } = require('electron')
 const fs = require('fs')
 const path = require('path')
 
@@ -9,6 +9,7 @@ const {
   Logger,
   collectPcInfo,
   findRobloxInstalls,
+  clearFastFlags,
 } = require('./core.cjs')
 const {
   checkRobloxUpdate,
@@ -22,10 +23,9 @@ const {
   checkServer,
   getAdapters,
   getCurrentDns,
-  applyDns,
-  resetDns,
+  applyRobloxDns,
+  stopAndClearDns,
   getHostsStatus,
-  clearHostsBlock,
 } = require('./dns-service.cjs')
 const { startWatchdog, stopWatchdog, cleanupOnce } = require('./watchdog.cjs')
 
@@ -35,10 +35,11 @@ if (process.argv.includes('--version') || process.argv.includes('--self-check'))
 }
 
 let mainWindow = null
+let dnsTestWindow = null
 const logger = new Logger()
 logger.onLine((line) => {
-  if (mainWindow && !mainWindow.isDestroyed()) {
-    mainWindow.webContents.send('rbx:log-line', line)
+  for (const win of [mainWindow, dnsTestWindow]) {
+    if (win && !win.isDestroyed()) win.webContents.send('rbx:log-line', line)
   }
 })
 
@@ -64,6 +65,16 @@ function saveSettings(patch) {
   return next
 }
 
+const PRELOAD = path.join(__dirname, 'preload.cjs')
+const WEB_PREFERENCES = {
+  preload: PRELOAD,
+  contextIsolation: true,
+  nodeIntegration: false,
+  sandbox: false,
+  spellcheck: false,
+  backgroundThrottling: false,
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -73,12 +84,8 @@ function createWindow() {
     title: 'RBX Helper',
     backgroundColor: '#060915',
     autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: false,
-    },
+    show: true,
+    webPreferences: WEB_PREFERENCES,
   })
 
   const devUrl = process.env.VITE_DEV_SERVER_URL
@@ -92,15 +99,43 @@ function createWindow() {
   })
 }
 
+function openDnsTestWindow() {
+  if (dnsTestWindow && !dnsTestWindow.isDestroyed()) {
+    dnsTestWindow.focus()
+    return { ok: true, focused: true }
+  }
+  dnsTestWindow = new BrowserWindow({
+    width: 470,
+    height: 640,
+    minWidth: 380,
+    minHeight: 520,
+    parent: mainWindow || undefined,
+    title: 'Проверка DNS картинкой',
+    backgroundColor: '#060915',
+    autoHideMenuBar: true,
+    show: true,
+    webPreferences: WEB_PREFERENCES,
+  })
+  const devUrl = process.env.VITE_DEV_SERVER_URL
+  if (devUrl) {
+    dnsTestWindow.loadURL(`${devUrl.replace(/\/$/, '')}/dns-test`)
+  } else {
+    dnsTestWindow.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { hash: '/dns-test' })
+  }
+  dnsTestWindow.on('closed', () => {
+    dnsTestWindow = null
+  })
+  return { ok: true }
+}
+
 function registerIpc() {
   ipcMain.handle('rbx:init', async () => {
-    const installs = findRobloxInstalls()
-    const adapters = await getAdapters()
+    // Быстрый старт: никаких PowerShell-вызовов здесь — адаптеры грузятся отдельно.
     return {
       version: APP_VERSION,
       pcInfo: collectPcInfo(),
-      installs,
-      adapters,
+      installs: findRobloxInstalls(),
+      catalog: getCatalog(),
       settings: loadSettings(),
       log: logger.lines,
       logFile: logger.filePath,
@@ -147,6 +182,21 @@ function registerIpc() {
 
   ipcMain.handle('rbx:downloadRoblox', async () => downloadAndInstallRoblox(logger))
 
+  ipcMain.handle('rbx:resetFastFlags', async () => {
+    const installs = findRobloxInstalls()
+    if (!installs.length) return { ok: false, error: 'Roblox не найден.' }
+    clearFastFlags(installs[0].playerPath)
+    logger.ok('FastFlags Roblox сброшены (ClientAppSettings.json удалён).')
+    return { ok: true }
+  })
+
+  ipcMain.handle('rbx:openRobloxFolder', async () => {
+    const installs = findRobloxInstalls()
+    if (!installs.length) return { ok: false, error: 'Roblox не найден.' }
+    const err = await shell.openPath(path.dirname(installs[0].playerPath))
+    return { ok: !err, error: err || '' }
+  })
+
   ipcMain.handle('rbx:dnsCatalog', async () => getCatalog())
 
   ipcMain.handle('rbx:dnsCheck', async (_event, payload = {}) => {
@@ -160,7 +210,7 @@ function registerIpc() {
     const timeout = payload.timeout || 2.0
     const results = {}
     const queue = [...ids]
-    const workers = Array.from({ length: Math.min(6, queue.length || 1) }, async () => {
+    const workers = Array.from({ length: Math.min(8, queue.length || 1) }, async () => {
       while (queue.length) {
         const id = queue.shift()
         const server = getServer(id)
@@ -172,12 +222,21 @@ function registerIpc() {
     return results
   })
 
-  ipcMain.handle('rbx:dnsApply', async (_event, payload = {}) => applyDns(payload))
-  ipcMain.handle('rbx:dnsReset', async (_event, payload = {}) => resetDns(payload))
+  ipcMain.handle('rbx:dnsApply', async (_event, payload = {}) => applyRobloxDns(payload))
+  ipcMain.handle('rbx:dnsStopClear', async (_event, payload = {}) => stopAndClearDns(payload))
+  ipcMain.handle('rbx:dnsReset', async (_event, payload = {}) => stopAndClearDns(payload))
   ipcMain.handle('rbx:dnsCurrent', async (_event, payload = {}) => getCurrentDns(payload.adapter))
   ipcMain.handle('rbx:dnsAdapters', async () => getAdapters())
+  ipcMain.handle('rbx:dnsStatus', async () => getHostsStatus())
   ipcMain.handle('rbx:hostsStatus', async () => getHostsStatus())
-  ipcMain.handle('rbx:hostsClear', async () => clearHostsBlock())
+  ipcMain.handle('rbx:hostsClear', async () => stopAndClearDns({}))
+
+  ipcMain.handle('rbx:openDnsTestWindow', async () => openDnsTestWindow())
+
+  ipcMain.handle('rbx:copyText', async (_event, text) => {
+    clipboard.writeText(String(text || ''))
+    return { ok: true }
+  })
 
   ipcMain.handle('rbx:watchdogKill', async () => {
     const killed = await cleanupOnce(logger)

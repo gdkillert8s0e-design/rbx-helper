@@ -29,11 +29,18 @@ export type DnsCheckResult = {
   ip: string
   note: string
 }
+export type DnsStatus = {
+  pinned: boolean
+  lines: number
+  active?: boolean
+  serverName?: string
+  serverId?: string
+}
 export type Settings = {
   profile: 'old' | 'balanced' | 'new' | 'none'
   autoUpdate: boolean
   watchdog: boolean
-  hosts: boolean
+  hosts?: boolean
   adapter: string
   serverId: string
 }
@@ -41,11 +48,11 @@ export type InitData = {
   version: string
   pcInfo: PcInfo
   installs: RobloxInstall[]
-  adapters: { name: string; description: string }[]
+  adapters?: { name: string; description: string }[]
   settings: Partial<Settings>
   log: LogLine[]
   logFile: string | null
-  hostsStatus: { pinned: boolean; lines: number }
+  hostsStatus: DnsStatus
 }
 export type LaunchResult = {
   ok: boolean
@@ -77,6 +84,8 @@ export type RbxBridge = {
   update: () => Promise<{ ok: boolean; needsDownload: boolean }>
   checkUpdate: () => Promise<UpdateReport>
   downloadRoblox: () => Promise<{ ok: boolean; error?: string; url?: string; installerPath?: string }>
+  resetFastFlags: () => Promise<{ ok: boolean; error?: string }>
+  openRobloxFolder: () => Promise<{ ok: boolean; error?: string }>
   dnsCatalog: () => Promise<{
     categories: { id: string; title: string; count: number }[]
     recommended: string[]
@@ -88,12 +97,16 @@ export type RbxBridge = {
     serverId: string
     adapter: string
     hosts?: boolean
-  }) => Promise<{ ok: boolean; error?: string; pinned?: number; server?: string }>
-  dnsReset: (payload: { adapter: string; clearHosts?: boolean }) => Promise<{ ok: boolean; error?: string }>
+  }) => Promise<{ ok: boolean; error?: string; pinned?: number; server?: string; mode?: string }>
+  dnsStopClear: (payload: { adapter?: string }) => Promise<{ ok: boolean; error?: string; hostsCleared?: boolean }>
+  dnsReset: (payload: { adapter?: string; clearHosts?: boolean }) => Promise<{ ok: boolean; error?: string }>
   dnsCurrent: (payload: { adapter: string }) => Promise<{ ok: boolean; addresses: string[]; error?: string }>
   dnsAdapters: () => Promise<{ name: string; description: string }[]>
-  hostsStatus: () => Promise<{ pinned: boolean; lines: number }>
+  dnsStatus: () => Promise<DnsStatus>
+  hostsStatus: () => Promise<DnsStatus>
   hostsClear: () => Promise<{ ok: boolean; error?: string }>
+  openDnsTestWindow: () => Promise<{ ok: boolean; focused?: boolean }>
+  copyText: (text: string) => Promise<{ ok: boolean }>
   watchdogKill: () => Promise<{ killed: number }>
   watchdogStop: () => Promise<{ ok: boolean }>
   openLogsFolder: () => Promise<{ ok: boolean; error?: string }>
@@ -127,6 +140,8 @@ export const CATALOG_SERVERS: DnsServerInfo[] = CATALOG.servers.map((srv, index)
   id: `${slugify(srv.name)}-${index}`,
   ...srv,
 }))
+
+export const ROBLOX_IMAGE_URL = 'https://www.roblox.com/Thumbs/Avatar.ashx?x=420&y=420&username=Roblox'
 
 const DEMO_PING: Record<string, number> = {
   'comss.one game dns': 8,
@@ -167,6 +182,8 @@ function createBrowserBridge(): RbxBridge {
   const servers = CATALOG_SERVERS
   const firstRecommended =
     servers.find((s) => s.name.toLowerCase().includes('comss.one game')) || servers[0]
+  let demoPinned = false
+  let demoServer: string | null = null
 
   return {
     isDesktop: true,
@@ -186,11 +203,10 @@ function createBrowserBridge(): RbxBridge {
           details: ['Это браузерный предпросмотр интерфейса. Полные данные о ПК доступны в приложении EXE.'],
         },
         installs: [],
-        adapters: [{ name: 'Wi-Fi', description: 'Демо-адаптер веб-предпросмотра' }],
         settings: loadSettings(),
         log: [...lines],
         logFile: null,
-        hostsStatus: { pinned: false, lines: 0 },
+        hostsStatus: { pinned: false, lines: 0, active: false, serverName: '' },
       }
     },
     async saveSettings(patch) {
@@ -229,6 +245,13 @@ function createBrowserBridge(): RbxBridge {
       add('warn', 'В веб-предпросмотре установщик не запускается — откройте ссылку вручную или запустите EXE.')
       return { ok: false, error: 'Веб-предпросмотр', url: ROBLOX_DOWNLOAD_URL }
     },
+    async resetFastFlags() {
+      add('ok', 'Демо: FastFlags Roblox сброшены.')
+      return { ok: true }
+    },
+    async openRobloxFolder() {
+      return { ok: false, error: 'Веб-предпросмотр' }
+    },
     async dnsCatalog() {
       return { categories: CATALOG.categories, recommended: CATALOG.recommended, servers }
     },
@@ -255,26 +278,49 @@ function createBrowserBridge(): RbxBridge {
     async dnsApply(payload) {
       const server = servers.find((s) => s.id === payload.serverId)
       if (!server) return { ok: false, error: 'Сервер не найден в каталоге.' }
-      add('ok', `Демо: DNS ${server.name} (${server.ipv4[0] || ''}) выбран для адаптера «${payload.adapter}».`)
-      if (payload.hosts) add('info', 'Демо: hosts-закрепление включено.')
-      return { ok: true, pinned: payload.hosts ? 23 : 0, server: server.name }
+      add(
+        'ok',
+        `Демо: DNS ${server.name} (${server.ipv4[0] || ''}) применён только для Roblox — старые записи удалены, закреплено доменов Roblox: 30.`,
+      )
+      demoPinned = true
+      demoServer = server.name
+      return { ok: true, pinned: 30, server: server.name, mode: 'roblox-only' }
+    },
+    async dnsStopClear() {
+      add('ok', 'Демо: DNS остановлен, следы старого DNS удалены (hosts и настройки адаптера очищены).')
+      demoPinned = false
+      demoServer = null
+      return { ok: true, hostsCleared: true }
     },
     async dnsReset() {
-      add('ok', 'Демо: DNS сброшен на автоматический.')
-      return { ok: true }
+      return this.dnsStopClear({})
     },
     async dnsCurrent() {
-      return { ok: true, addresses: ['1.1.1.1'] }
+      return { ok: true, addresses: [] }
     },
     async dnsAdapters() {
       return [{ name: 'Wi-Fi', description: 'Демо-адаптер веб-предпросмотра' }]
     },
+    async dnsStatus() {
+      return { pinned: demoPinned, lines: demoPinned ? 30 : 0, active: demoPinned, serverName: demoServer || '' }
+    },
     async hostsStatus() {
-      return { pinned: false, lines: 0 }
+      return { pinned: demoPinned, lines: demoPinned ? 30 : 0, active: demoPinned, serverName: demoServer || '' }
     },
     async hostsClear() {
-      add('ok', 'Демо: блок RBX Helper удалён из hosts.')
+      return this.dnsStopClear({})
+    },
+    async openDnsTestWindow() {
+      window.open('/dns-test', '_blank', 'width=470,height=640,noopener')
       return { ok: true }
+    },
+    async copyText(text) {
+      try {
+        await navigator.clipboard.writeText(text)
+        return { ok: true }
+      } catch {
+        return { ok: false }
+      }
     },
     async watchdogKill() {
       add('info', 'Демо: фоновых процессов Roblox не найдено.')
