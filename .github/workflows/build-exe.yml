@@ -23,7 +23,15 @@ jobs:
         run: python -m pip install --upgrade pyinstaller
 
       - name: Build one-file windowed exe
-        run: python -m PyInstaller --onefile --windowed --name RBXHelper --distpath exe --workpath build --specpath build rbx_helper\gui.py
+        run: python -m PyInstaller --onefile --windowed --name RBXHelper --collect-submodules rbx_helper --hidden-import tkinter --distpath exe --workpath build --specpath build main.py
+
+      - name: Smoke test the exe starts without Python
+        shell: pwsh
+        run: |
+          $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot"
+          $p = Start-Process -FilePath "exe\RBXHelper.exe" -ArgumentList "--version" -Wait -PassThru
+          Write-Host "exit code: $($p.ExitCode)"
+          if ($p.ExitCode -ne 0) { throw "RBXHelper.exe failed to start: exit $($p.ExitCode)" }
 
       - name: Show result
         run: |

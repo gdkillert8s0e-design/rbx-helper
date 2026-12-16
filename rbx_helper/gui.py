@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import threading
 import tkinter as tk
 from tkinter import messagebox, ttk
@@ -407,6 +408,9 @@ class RbxHelperApp:
 
 
 def main() -> int:
+    if "--version" in sys.argv:
+        print(APP_VERSION)
+        return 0
     if os.name != "nt":
         print("GUI RBX Helper предназначен для Windows; на этой системе используйте CLI.")
     root = tk.Tk()
